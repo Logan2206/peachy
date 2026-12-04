@@ -1,0 +1,166 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:peachy/data/catalog.dart';
+import 'package:peachy/data/models.dart';
+import 'package:peachy/state/app_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fakes.dart';
+
+void main() {
+  late SharedPreferences prefs;
+  late FakeHealth health;
+  late FakeNotifications notifs;
+  var now = DateTime(2026, 12, 2, 18); // mercredi
+
+  AppState make() => AppState(prefs: prefs, health: health, notifications: notifs, clock: () => now);
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
+    health = FakeHealth();
+    notifs = FakeNotifications();
+    now = DateTime(2026, 12, 2, 18);
+  });
+
+  Future<WorkoutLog> doSession(AppState s, {double hipKg = 90, String program = 'A'}) async {
+    s.startProgram(programs.firstWhere((p) => p.id == program));
+    final hip = s.active!.entries.indexWhere((e) => e.exerciseId == 'hipthrust');
+    if (hip >= 0) {
+      for (var i = 0; i < s.active!.entries[hip].sets.length; i++) {
+        s.updateSet(hip, i, kg: hipKg, reps: 8);
+        s.toggleSet(hip, i);
+      }
+    } else {
+      s.updateSet(0, 0, kg: 20, reps: 10);
+      s.toggleSet(0, 0);
+    }
+    now = now.add(const Duration(minutes: 50));
+    return s.finishWorkout(mood: Mood.ok);
+  }
+
+  test('onboarding saves profile and schedules reminders', () async {
+    final s = make();
+    expect(s.profile.onboarded, isFalse);
+    await s.completeOnboarding(firstName: ' Léa ', goals: {'force'}, level: Level.debut);
+    expect(s.profile.firstName, 'Léa');
+    expect(notifs.reminderDays, {1, 3, 5});
+    final reloaded = make();
+    expect(reloaded.profile.onboarded, isTrue);
+    expect(reloaded.profile.level, Level.debut);
+  });
+
+  test('a finished workout keeps only done sets and computes volume', () async {
+    final s = make();
+    s.startProgram(programs.first);
+    expect(s.active!.totalSets, programs.first.totalSets);
+    s.updateSet(0, 0, kg: 100, reps: 8);
+    s.toggleSet(0, 0);
+    expect(notifs.restScheduled, hasLength(1), reason: 'rest timer notifies the watch');
+    expect(s.restRemaining, s.profile.restSeconds);
+    now = now.add(const Duration(minutes: 40));
+    final log = await s.finishWorkout();
+    expect(log.volume, 800);
+    expect(log.entries, hasLength(1));
+    expect(log.entries.single.sets, hasLength(1));
+    expect(s.active, isNull);
+    expect(s.restRemaining, 0);
+    // Persisted
+    final reloaded = make();
+    expect(reloaded.logs.single.volume, 800);
+  });
+
+  test('active workout survives an app restart', () async {
+    final s = make();
+    s.startProgram(programs.first);
+    s.updateSet(0, 1, kg: 42.5);
+    final reloaded = make();
+    expect(reloaded.active, isNotNull);
+    expect(reloaded.active!.entries.first.sets[1].kg, 42.5);
+  });
+
+  test('records, history and next program rotation', () async {
+    final s = make();
+    await doSession(s, hipKg: 90);
+    expect(s.nextProgram.id, 'B');
+    now = now.add(const Duration(days: 2));
+    s.startProgram(programs.first);
+    s.updateSet(0, 0, kg: 100, reps: 6);
+    s.toggleSet(0, 0);
+    expect(s.sessionRecords().single.kg, 100);
+    expect(s.sessionRecords().single.previous, 90);
+    await s.finishWorkout();
+    expect(s.history('hipthrust').map((h) => h.kg), [90, 100]);
+    expect(s.bestKg('hipthrust'), 100);
+    expect(s.lastKg('hipthrust'), 100);
+    expect(s.badges().firstWhere((b) => b.title.startsWith('Pêche d’or')).unlocked, isTrue);
+  });
+
+  test('new program prefills last used weight', () async {
+    final s = make();
+    await doSession(s, hipKg: 85);
+    now = now.add(const Duration(days: 2));
+    s.startProgram(programs.first);
+    expect(s.active!.entries.first.sets.first.kg, 85);
+  });
+
+  test('week view, streak and calendar', () async {
+    final s = make();
+    s.profile.weeklyTarget = 1;
+    // Semaine précédente
+    now = DateTime(2026, 11, 25, 18);
+    await doSession(s);
+    now = DateTime(2026, 12, 2, 18);
+    await doSession(s);
+    expect(s.weekDone(), [false, false, true, false, false, false, false]);
+    expect(s.trainedToday, isTrue);
+    expect(s.weekStreak, 2);
+    expect(s.trainedDaysIn(2026, 11), {25});
+  });
+
+  test('watch data is imported when the watch is linked', () async {
+    final s = make();
+    await s.linkWatch();
+    expect(s.profile.watchLinked, isTrue);
+    health.stats = const WatchStats(minutes: 52, avgHr: 128, kcal: 310);
+    final log = await doSession(s);
+    expect(log.watch!.avgHr, 128);
+    expect(make().logs.first.watch!.kcal, 310);
+  });
+
+  test('watch data can be fetched later when sync is late', () async {
+    final s = make();
+    await s.linkWatch();
+    final log = await doSession(s);
+    expect(log.watch, isNull);
+    health.stats = const WatchStats(minutes: 50, avgHr: 120);
+    expect(await s.refreshWatchData(log), isTrue);
+    expect(s.logs.first.watch!.minutes, 50);
+  });
+
+  test('turning reminders off cancels them', () async {
+    final s = make();
+    await s.setReminders(on: false);
+    expect(notifs.remindersCancelled, isTrue);
+  });
+
+  test('free workout and adding exercises', () async {
+    final s = make();
+    s.addExerciseToWorkout('kickback');
+    expect(s.active!.name, 'Séance libre');
+    s.addExerciseToWorkout('kickback');
+    expect(s.active!.entries, hasLength(1));
+    s.addSet(0);
+    expect(s.active!.entries.first.sets, hasLength(4));
+    s.removeSet(0, 0);
+    s.removeExercise(0);
+    expect(s.active!.entries, isEmpty);
+    s.cancelWorkout();
+    expect(s.active, isNull);
+  });
+
+  test('formatting helpers', () {
+    expect(formatKg(12.5), '12,5');
+    expect(formatKg(100), '100');
+    expect(formatThousands(11060), '11 060');
+  });
+}
