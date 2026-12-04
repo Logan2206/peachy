@@ -8,6 +8,7 @@ import '../state/exercise_library.dart';
 import '../theme/peach_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/exercise_thumb.dart';
+import '../widgets/exercise_video.dart';
 import 'ai_exercise_screen.dart';
 import 'exercise_detail_screen.dart';
 import 'exercise_editor_screen.dart';
@@ -175,7 +176,12 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
             },
             child: Row(
               children: [
-                ExerciseThumb(exercise: e, index: idx),
+                GestureDetector(
+                  onTap: lib.remoteVideo(e) == null && lib.videoFile(e) == null
+                      ? null
+                      : () => showVideoPreview(context, e),
+                  child: ExerciseThumb(exercise: e, index: idx),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

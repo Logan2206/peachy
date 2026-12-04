@@ -181,3 +181,33 @@ class _LibraryVideoState extends State<LibraryVideo> {
     return MediaPlaceholder(label: _missing ? 'Pas de vidéo pour cet exercice' : '[Vidéo de démonstration]');
   }
 }
+
+/// Aperçu rapide : la vidéo de l'exercice en boucle et sans son, par-dessus
+/// la liste (téléchargée d'abord si besoin).
+Future<void> showVideoPreview(BuildContext context, Exercise e) => showDialog<void>(
+  context: context,
+  builder: (ctx) => Dialog(
+    backgroundColor: Peach.cream,
+    insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.6),
+            child: LibraryVideo(exercise: e),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            e.name,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+          ),
+        ],
+      ),
+    ),
+  ),
+);
