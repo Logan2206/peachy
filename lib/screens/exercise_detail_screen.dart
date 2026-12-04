@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import '../widgets/exercise_thumb.dart';
 import '../widgets/exercise_video.dart';
 import '../widgets/peach_icons.dart';
+import 'body_screen.dart';
 import 'exercise_editor_screen.dart';
 import 'workout_screen.dart';
 
@@ -103,6 +104,7 @@ class ExerciseDetailScreen extends StatelessWidget {
               ],
             ),
           ),
+        WorkedMuscles(exercise: ex),
         if (ex.description != null && ex.description!.isNotEmpty)
           PeachCard(
             child: Column(

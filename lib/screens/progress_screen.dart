@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../state/exercise_library.dart';
 import '../theme/peach_theme.dart';
 import '../widgets/common.dart';
+import 'body_screen.dart';
 import 'rewards_screen.dart';
 
 enum _Seg { charges, journal, body }
@@ -42,6 +43,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
             ),
           ],
         ),
+        const SizedBox(height: 14),
+        const RecoveryCard(),
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(4),

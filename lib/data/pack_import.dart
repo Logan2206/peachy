@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'muscles.dart';
 
 /// Lit une base d'exercices au format « pack » (exercises.json + `<id>.mp4`).
 ///
@@ -94,6 +95,7 @@ abstract final class PackImport {
       videoPath: _nullIfEmpty(j['video_local'] as String? ?? '') ?? '$id.mp4',
       alternatives: [for (final a in (j['alternative_ids'] as List? ?? const [])) packId(a)],
       source: ExerciseSource.imported,
+      muscles: Muscles.fromPack(j['analytics_muscles_values']),
     );
   }
 

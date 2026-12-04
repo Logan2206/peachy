@@ -107,6 +107,8 @@ void main() {
     await _settle(t);
     await t.tap(find.text('Squat bulgare'));
     await _settle(t);
+    expect(find.text('Muscles travaillés'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Comment faire'), 300, scrollable: find.byType(Scrollable).last);
     expect(find.text('Comment faire'), findsOneWidget);
     await _back(t);
     await _settle(t);

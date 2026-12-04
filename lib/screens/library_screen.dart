@@ -7,6 +7,7 @@ import '../state/app_state.dart';
 import '../theme/peach_theme.dart';
 import '../widgets/common.dart';
 import 'article_screen.dart';
+import 'body_screen.dart';
 
 /// Conseils et vidéos : la couche générique de la base de connaissance.
 class LibraryScreen extends StatefulWidget {
@@ -47,6 +48,28 @@ class _LibraryScreenState extends State<LibraryScreen> {
               const SizedBox(height: 10),
               Text(featured.title, style: PeachText.display(size: 20)),
               Text(featured.summary, style: const TextStyle(color: Peach.inkSoft)),
+            ],
+          ),
+        ),
+        PeachCard(
+          onTap: () => BodyScreen.open(context),
+          child: Row(
+            children: [
+              const Icon(Icons.accessibility_new_rounded, color: Peach.accent, size: 36),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Les muscles du corps', style: PeachText.display(size: 18)),
+                    const Text(
+                      'Touche un muscle sur le pantin pour savoir à quoi il sert et comment le travailler.',
+                      style: TextStyle(color: Peach.muted, height: 1.35),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: Peach.muted),
             ],
           ),
         ),

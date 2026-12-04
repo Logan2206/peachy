@@ -1,6 +1,8 @@
 /// Modèles de données Peachy. Tout est stocké en JSON sur le téléphone.
 library;
 
+import 'muscles.dart';
+
 enum MuscleGroup {
   grand('Grand fessier'),
   moyen('Moyen fessier'),
@@ -65,6 +67,7 @@ class Exercise {
     this.videoPath,
     this.alternatives = const [],
     this.source = ExerciseSource.builtin,
+    this.muscles = const {},
   });
 
   final String id;
@@ -86,6 +89,19 @@ class Exercise {
   final List<String> alternatives;
   final ExerciseSource source;
 
+  /// Muscles travaillés et leur part (0 à 100). Vide : deviné par [Muscles.guess].
+  final Map<Muscle, int> muscles;
+
+  /// Les muscles travaillés, du plus sollicité au moins sollicité.
+  List<(Muscle, int)> get worked {
+    final m = muscles.isNotEmpty ? muscles : Muscles.guess(name: name, muscle: muscle, category: category.label);
+    final list = [
+      for (final e in m.entries)
+        if (e.value >= Muscles.secondary) (e.key, e.value),
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+    return list;
+  }
+
   Exercise copyWith({
     String? id,
     String? name,
@@ -104,6 +120,7 @@ class Exercise {
     bool clearVideo = false,
     List<String>? alternatives,
     ExerciseSource? source,
+    Map<Muscle, int>? muscles,
   }) => Exercise(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -119,6 +136,7 @@ class Exercise {
     videoPath: clearVideo ? null : videoPath ?? this.videoPath,
     alternatives: alternatives ?? this.alternatives,
     source: source ?? this.source,
+    muscles: muscles ?? this.muscles,
   );
 
   Map<String, dynamic> toJson() => {
@@ -136,6 +154,7 @@ class Exercise {
     'videoPath': videoPath,
     'alternatives': alternatives,
     'source': source.name,
+    if (muscles.isNotEmpty) 'muscles': {for (final e in muscles.entries) e.key.name: e.value},
   };
 
   factory Exercise.fromJson(Map<String, dynamic> j) => Exercise(
@@ -153,6 +172,10 @@ class Exercise {
     videoPath: j['videoPath'] as String?,
     alternatives: [...?(j['alternatives'] as List?)?.cast<String>()],
     source: ExerciseSource.values.asNameMap()[j['source']] ?? ExerciseSource.custom,
+    muscles: {
+      for (final e in ((j['muscles'] as Map?) ?? const {}).entries)
+        ?Muscle.values.asNameMap()[e.key]: (e.value as num).toInt(),
+    },
   );
 
   /// Exercice supprimé mais encore présent dans l'historique.

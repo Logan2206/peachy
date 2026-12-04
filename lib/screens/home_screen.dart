@@ -263,6 +263,21 @@ class _TodayCard extends StatelessWidget {
                     WorkoutScreen.open(context);
                   },
                 ),
+                const SizedBox(height: 4),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: () {
+                      context.read<AppState>().startFree();
+                      WorkoutScreen.open(context);
+                    },
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('Ou une séance libre, hors programme'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Peach.ink,
+                      textStyle: const TextStyle(fontFamily: 'NunitoSans', fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

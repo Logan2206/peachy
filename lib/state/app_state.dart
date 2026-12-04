@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../data/catalog.dart';
 import '../data/models.dart';
+import '../data/muscles.dart';
 import '../services/health_service.dart';
 import '../services/notification_service.dart';
 import 'coach.dart';
@@ -612,6 +613,43 @@ class AppState extends ChangeNotifier {
   String zoneOf(String exerciseId) {
     final e = library.get(exerciseId);
     return e.group?.label ?? (e.category == ExerciseCategory.fessiers ? 'Fessiers' : e.category.label);
+  }
+
+  // ---------------------------------------------------------------- récupération
+
+  /// Six séries ciblées d'affilée = muscle à fond.
+  static const _fullLoad = 6.0;
+
+  /// Fatigue de chaque muscle, de 0 (prêt) à 1 (travaillé à fond à l'instant).
+  /// Chaque série compte selon la part du muscle dans l'exercice, et s'efface
+  /// en 48 h (petits muscles) ou 72 h (gros muscles).
+  Map<Muscle, double> fatigue() {
+    final t = now;
+    final load = <Muscle, double>{};
+    for (final l in logs) {
+      final hours = t.difference(l.end).inMinutes / 60;
+      if (hours > 72) break; // les séances sont de la plus récente à la plus ancienne
+      if (hours < 0) continue;
+      for (final e in l.entries) {
+        final n = e.workSets.where((x) => x.done).length;
+        if (n == 0) continue;
+        for (final (m, pct) in library.get(e.exerciseId).worked) {
+          final left = 1 - hours / m.recoveryHours;
+          if (left > 0) load[m] = (load[m] ?? 0) + n * pct / 100 * left;
+        }
+      }
+    }
+    return {for (final e in load.entries) e.key: (e.value / _fullLoad).clamp(0.0, 1.0)};
+  }
+
+  /// La dernière séance où ce muscle a travaillé.
+  DateTime? lastWorked(Muscle m) {
+    for (final l in logs) {
+      for (final e in l.entries) {
+        if (e.workSets.any((x) => x.done) && library.get(e.exerciseId).worked.any((w) => w.$1 == m)) return l.end;
+      }
+    }
+    return null;
   }
 
   /// Séries de travail faites par zone (pour la semaine, ou une séance).
