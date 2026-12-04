@@ -59,7 +59,7 @@ class ExerciseDetailScreen extends StatelessWidget {
         ),
       ),
       children: [
-        ExerciseVideo(file: lib.videoFile(ex)),
+        LibraryVideo(exercise: ex),
         Wrap(
           spacing: 8,
           runSpacing: 8,

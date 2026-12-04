@@ -11,6 +11,7 @@ import 'package:uuid/uuid.dart';
 import '../data/catalog.dart';
 import '../data/models.dart';
 import '../data/pack_import.dart';
+import '../services/video_store.dart';
 
 /// Toute la bibliothèque d'exercices : ceux de Peachy, la base importée depuis
 /// le téléphone et les exercices créés ou modifiés à la main.
@@ -18,11 +19,12 @@ import '../data/pack_import.dart';
 /// La base importée (exercises.json + vidéos) reste dans le dossier privé de
 /// l'appli sur le téléphone : `Android/data/fr.peachy.app/files/peachy_content/`.
 class ExerciseLibrary extends ChangeNotifier {
-  ExerciseLibrary({required SharedPreferences prefs, Directory? contentDir})
+  ExerciseLibrary({required SharedPreferences prefs, Directory? contentDir, VideoStore? store})
     // ignore: prefer_initializing_formals
     : _prefs = prefs,
       // ignore: prefer_initializing_formals
-      _contentDir = contentDir {
+      _contentDir = contentDir,
+      store = store ?? VideoStore() {
     _loadEdits();
   }
 
@@ -33,6 +35,12 @@ class ExerciseLibrary extends ChangeNotifier {
 
   final SharedPreferences _prefs;
   Directory? _contentDir;
+
+  /// Le dépôt GitHub privé d'où viennent la base et les vidéos.
+  final VideoStore store;
+
+  /// Téléchargement de toutes les vidéos en cours : (faites, total).
+  (int, int)? bulk;
 
   List<Exercise> _imported = [];
   List<Exercise> _custom = [];
@@ -73,6 +81,82 @@ class ExerciseLibrary extends ChangeNotifier {
     if (path == null) return null;
     final f = File(path);
     return f.existsSync() ? f : null;
+  }
+
+  /// Le nom de la vidéo dans le dépôt privé, pour un exercice de la base.
+  String? remoteVideo(Exercise e) {
+    final v = e.videoPath;
+    if (e.source != ExerciseSource.imported || v == null || v.isEmpty || p.isAbsolute(v) || v.contains('/')) {
+      return null;
+    }
+    return v;
+  }
+
+  /// Télécharge la vidéo d'un exercice depuis le dépôt privé (une seule fois).
+  Future<File?> downloadVideo(Exercise e) async {
+    final name = remoteVideo(e);
+    if (name == null) return null;
+    final dir = await contentDir();
+    final had = File(p.join(dir.path, name)).existsSync();
+    final f = await store.fetch(name, dir);
+    if (f != null && !had) {
+      videoCount++;
+      notifyListeners();
+    }
+    return f;
+  }
+
+  /// Récupère la dernière base (exercises.json) depuis le dépôt privé.
+  Future<int> syncPack() async {
+    loading = true;
+    notifyListeners();
+    try {
+      final f = await store.fetchPack(await contentDir());
+      if (f == null) throw const VideoError('La base n’est pas dans le dépôt GitHub.');
+    } finally {
+      loading = false;
+    }
+    await loadPack();
+    return _imported.length;
+  }
+
+  /// Au démarrage : la base du téléphone, sinon celle du dépôt si le jeton est là.
+  Future<void> start() async {
+    await loadPack();
+    if (!hasPack && await store.token() != null) {
+      try {
+        await syncPack();
+      } catch (e) {
+        debugPrint('Base non téléchargée : $e');
+      }
+    }
+  }
+
+  /// Télécharge toutes les vidéos manquantes, pour s'entraîner sans réseau.
+  /// Renvoie le nombre de vidéos téléchargées.
+  Future<int> downloadAll() async {
+    final names = {for (final e in _imported) ?remoteVideo(e)}.toList();
+    var done = 0, fetched = 0;
+    bulk = (0, names.length);
+    notifyListeners();
+    try {
+      final dir = await contentDir();
+      for (final name in names) {
+        if (!File(p.join(dir.path, name)).existsSync()) {
+          if (await store.fetch(name, dir) != null) fetched++;
+        }
+        bulk = (++done, names.length);
+        notifyListeners();
+      }
+    } finally {
+      bulk = null;
+      videoCount = await (await contentDir())
+          .list()
+          .where((f) => f is File && f.path.toLowerCase().endsWith('.mp4'))
+          .length;
+      notifyListeners();
+    }
+    return fetched;
   }
 
   void _rebuild() {

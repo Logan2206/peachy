@@ -1,8 +1,12 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 
+import '../data/models.dart';
+import '../services/video_store.dart';
+import '../state/exercise_library.dart';
 import '../theme/peach_theme.dart';
 import 'common.dart';
 
@@ -90,5 +94,90 @@ class _ExerciseVideoState extends State<ExerciseVideo> {
         ),
       ),
     );
+  }
+}
+
+/// La vidéo d'un exercice de la bibliothèque : lue sur le téléphone, ou
+/// téléchargée depuis le dépôt privé la première fois.
+class LibraryVideo extends StatefulWidget {
+  const LibraryVideo({super.key, required this.exercise});
+
+  final Exercise exercise;
+
+  @override
+  State<LibraryVideo> createState() => _LibraryVideoState();
+}
+
+class _LibraryVideoState extends State<LibraryVideo> {
+  bool _busy = false;
+  String? _error;
+  bool _missing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeDownload());
+  }
+
+  Future<void> _maybeDownload() async {
+    final lib = context.read<ExerciseLibrary>();
+    if (lib.videoFile(widget.exercise) != null || lib.remoteVideo(widget.exercise) == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final f = await lib.downloadVideo(widget.exercise);
+      if (mounted) setState(() => _missing = f == null);
+    } on VideoError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lib = context.watch<ExerciseLibrary>();
+    final file = lib.videoFile(widget.exercise);
+    if (file != null) return ExerciseVideo(file: file);
+    if (_busy) {
+      return Container(
+        height: 190,
+        decoration: BoxDecoration(color: Peach.peachPale, borderRadius: BorderRadius.circular(22)),
+        alignment: Alignment.center,
+        child: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(color: Peach.accent),
+            SizedBox(height: 12),
+            Text(
+              'Téléchargement de la vidéo…',
+              style: TextStyle(fontWeight: FontWeight.w700, color: Peach.brick),
+            ),
+          ],
+        ),
+      );
+    }
+    final error = _error;
+    if (error != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const MediaPlaceholder(label: 'Vidéo pas encore téléchargée'),
+          const SizedBox(height: 6),
+          Text(error, style: const TextStyle(color: Peach.muted, height: 1.4)),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _maybeDownload,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Réessayer'),
+            ),
+          ),
+        ],
+      );
+    }
+    return MediaPlaceholder(label: _missing ? 'Pas de vidéo pour cet exercice' : '[Vidéo de démonstration]');
   }
 }

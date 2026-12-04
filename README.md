@@ -36,8 +36,15 @@ L'écran **Profil › Huawei Watch Fit 4** guide la configuration en 4 étapes.
 
 ## Ma base d'exercices (contenu personnel)
 
-La base d'exercices et les vidéos personnelles ne sont **jamais** dans ce dépôt ni dans l'APK.
-Elles sont importées sur le téléphone depuis **Profil › Ma base d'exercices** :
+La base d'exercices et les vidéos personnelles ne sont ni dans le code ni dans l'APK. Elles sont
+sur la branche privée `content` de ce dépôt (`exercises.json` et `videos/<id>.mp4`).
+
+Dans **Profil › Ma base d'exercices**, on colle un jeton GitHub *fine-grained* en lecture seule
+(dépôt `peachy`, permission *Contents: Read-only*). Il est rangé chiffré sur le téléphone. L'appli
+télécharge alors la base, puis chaque vidéo la première fois qu'on ouvre l'exercice, et la garde.
+Un bouton télécharge toutes les vidéos d'un coup pour s'entraîner sans réseau.
+
+Sans jeton, on peut toujours importer à la main :
 
 - un `.zip` contenant `exercises.json` et les vidéos `<id>.mp4`, ou
 - une copie par câble USB dans `Android/data/fr.peachy.app/files/peachy_content/`, puis « Rechercher ».

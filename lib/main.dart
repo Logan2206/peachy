@@ -22,7 +22,7 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   final library = ExerciseLibrary(prefs: prefs);
   final state = AppState(prefs: prefs, library: library);
-  library.loadPack();
+  library.start();
   state.notifications.init().then((_) => state.rescheduleReminders()).catchError((_) {});
   runApp(PeachyApp(state: state));
 }
