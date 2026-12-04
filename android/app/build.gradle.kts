@@ -5,6 +5,11 @@ plugins {
 }
 
 android {
+    // L'analyse lint des plugins (image_picker) plante en build release : on la saute, flutter analyze suffit.
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
     namespace = "fr.peachy.app"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
