@@ -80,14 +80,16 @@ void main() {
       await lib.loadPack();
 
       final id = lib.newId();
-      await lib.save(Exercise(
-        id: id,
-        name: 'Mon pont',
-        muscle: 'Fessiers',
-        equipment: 'Banc',
-        steps: const ['Monter'],
-        source: ExerciseSource.custom,
-      ));
+      await lib.save(
+        Exercise(
+          id: id,
+          name: 'Mon pont',
+          muscle: 'Fessiers',
+          equipment: 'Banc',
+          steps: const ['Monter'],
+          source: ExerciseSource.custom,
+        ),
+      );
       await lib.save(lib.get('pack_3').copyWith(name: 'Leg curl perso'));
       await lib.delete('hipthrust');
 

@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
 
     <!-- Rappels et minuteur de repos (relayés sur la montre par Huawei Health) -->
+    <!-- Créer un exercice avec Claude (IA) -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

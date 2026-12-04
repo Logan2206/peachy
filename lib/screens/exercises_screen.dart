@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
+import '../data/text_utils.dart';
 import '../state/app_state.dart';
 import '../state/exercise_library.dart';
 import '../theme/peach_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/exercise_thumb.dart';
+import 'ai_exercise_screen.dart';
 import 'exercise_detail_screen.dart';
 import 'exercise_editor_screen.dart';
 import 'library_screen.dart';
@@ -27,25 +29,22 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
   Object? _filter; // null = tous, ExerciseCategory, MuscleGroup ou _mine
   String _query = '';
 
-  static String fold(String s) {
-    const from = 'àâäéèêëîïôöùûüç';
-    const to = 'aaaeeeeiioouuuc';
-    final b = StringBuffer();
-    for (final ch in s.toLowerCase().split('')) {
-      final i = from.indexOf(ch);
-      b.write(i >= 0 ? to[i] : ch);
-    }
-    return b.toString();
-  }
-
   bool _matches(Exercise e, ExerciseLibrary lib) {
     final f = _filter;
     if (f is ExerciseCategory && e.category != f) return false;
     if (f is MuscleGroup && e.group != f) return false;
     if (f == _mine && e.source != ExerciseSource.custom && !lib.isEdited(e.id)) return false;
     if (_query.isEmpty) return true;
-    final q = fold(_query);
-    return fold(e.name).contains(q) || fold(e.equipment).contains(q) || fold(e.muscle).contains(q);
+    final q = foldText(_query);
+    return foldText(e.name).contains(q) || foldText(e.equipment).contains(q) || foldText(e.muscle).contains(q);
+  }
+
+  Future<void> _askClaude(BuildContext context, AppState s) async {
+    final id = await AiExerciseScreen.open(context, pickMode: widget.pickMode, initialText: _query.trim());
+    if (id != null && widget.pickMode) {
+      s.addExerciseToWorkout(id);
+      if (context.mounted) Navigator.of(context).pop();
+    }
   }
 
   @override
@@ -62,6 +61,13 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
         Row(
           children: [
             Expanded(child: Text('Exercices', style: PeachText.display(size: 30))),
+            IconButton.filled(
+              tooltip: 'Créer avec Claude',
+              onPressed: () => AiExerciseScreen.open(context, initialText: _query),
+              icon: const Icon(Icons.auto_awesome_rounded),
+              style: IconButton.styleFrom(backgroundColor: Peach.pink, foregroundColor: Colors.white),
+            ),
+            const SizedBox(width: 6),
             IconButton.filled(
               tooltip: 'Créer un exercice',
               onPressed: () => ExerciseEditorScreen.open(context),
@@ -136,8 +142,16 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
         EmptyHint(
           _filter == _mine
               ? 'Tu n’as pas encore créé ou modifié d’exercice. Touche + pour en créer un.'
-              : 'Aucun exercice trouvé. Tu peux le créer avec le bouton +.',
+              : 'Aucun exercice trouvé. Tu peux le créer avec le bouton +, ou demander à Claude.',
         ),
+      if (list.isEmpty && _query.trim().isNotEmpty) ...[
+        const SizedBox(height: 10),
+        PeachButton(
+          label: 'Demander à Claude « ${_query.trim()} »',
+          icon: Icons.auto_awesome_rounded,
+          onPressed: () => _askClaude(context, s),
+        ),
+      ],
     ];
 
     final content = ListView.builder(
@@ -202,6 +216,11 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
           surfaceTintColor: Colors.transparent,
           title: Text('Ajouter un exercice', style: PeachText.display(size: 20)),
           actions: [
+            IconButton(
+              tooltip: 'Créer avec Claude',
+              onPressed: () => _askClaude(context, s),
+              icon: const Icon(Icons.auto_awesome_rounded),
+            ),
             IconButton(
               tooltip: 'Créer un exercice',
               onPressed: () async {

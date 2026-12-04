@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'screens/home_shell.dart';
+import 'services/claude_service.dart';
 import 'screens/welcome_screen.dart';
 import 'state/app_state.dart';
 import 'state/exercise_library.dart';
@@ -27,14 +28,20 @@ Future<void> main() async {
 }
 
 class PeachyApp extends StatelessWidget {
-  const PeachyApp({super.key, required this.state});
+  PeachyApp({super.key, required this.state, ClaudeKeyStore? keys, ExerciseAI? ai})
+    : keys = keys ?? ClaudeKeyStore(),
+      ai = ai ?? ExerciseAI();
   final AppState state;
+  final ClaudeKeyStore keys;
+  final ExerciseAI ai;
 
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
       ChangeNotifierProvider.value(value: state),
       ChangeNotifierProvider.value(value: state.library),
+      Provider.value(value: keys),
+      Provider.value(value: ai),
     ],
     child: MaterialApp(
       title: 'Peachy',
