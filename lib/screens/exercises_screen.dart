@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import '../widgets/exercise_thumb.dart';
 import '../widgets/exercise_video.dart';
 import 'ai_exercise_screen.dart';
+import 'content_screen.dart';
 import 'exercise_detail_screen.dart';
 import 'exercise_editor_screen.dart';
 import 'library_screen.dart';
@@ -83,6 +84,26 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
           style: PeachText.label(size: 15, color: Peach.brick),
         ),
         const SizedBox(height: 16),
+        if (!lib.hasPack && !lib.loading) ...[
+          PeachCard(
+            color: Peach.butter,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContentScreen())),
+            child: const Row(
+              children: [
+                Icon(Icons.cloud_download_rounded, color: Peach.brick, size: 32),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Récupère tes 787 exercices et leurs vidéos : touche ici et colle ton jeton GitHub.',
+                    style: TextStyle(fontWeight: FontWeight.w800, height: 1.35),
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: Peach.muted),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
       ],
       TextField(
         onChanged: (v) => setState(() => _query = v),

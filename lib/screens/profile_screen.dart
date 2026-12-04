@@ -101,7 +101,7 @@ class ProfileScreen extends StatelessWidget {
                   children: [
                     Text('Ma base d’exercices', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                     Text(
-                      'Importer, créer, restaurer',
+                      'Jeton GitHub, vidéos, import',
                       style: TextStyle(color: Peach.muted, fontWeight: FontWeight.w700),
                     ),
                   ],
