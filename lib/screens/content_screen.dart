@@ -39,7 +39,7 @@ class ContentScreen extends StatelessWidget {
                       style: PeachText.display(size: 20, color: Colors.white),
                     ),
                     Text(
-                      '${lib.videoCount} vidéos sur le téléphone · ${lib.all.length} exercices au total',
+                      '${lib.videoCount} vidéos et ${lib.thumbCount} aperçus sur le téléphone · ${lib.all.length} exercices au total',
                       style: const TextStyle(color: Color(0xFFFFC9A8), fontWeight: FontWeight.w700),
                     ),
                   ],

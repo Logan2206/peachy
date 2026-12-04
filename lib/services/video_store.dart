@@ -61,6 +61,10 @@ class VideoStore {
 
   // Le rappel ne doit rien renvoyer : whenComplete attendrait sinon le
   // Future retiré de la table, c'est-à-dire lui-même.
+  /// Télécharge (ou remet à jour) thumbs.zip, les aperçus de tous les exercices.
+  Future<File?> fetchThumbs(Directory dir) =>
+      _once('thumbs.zip', () => _download('thumbs.zip', File(p.join(dir.path, 'thumbs.zip')), force: true));
+
   Future<File?> _once(String key, Future<File?> Function() job) => _pending.putIfAbsent(
     key,
     () => job().whenComplete(() {

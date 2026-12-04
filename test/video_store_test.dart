@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -32,6 +33,12 @@ void main() {
     if (status != 200) return http.Response('', status);
     if (path.endsWith('/contents/exercises.json')) return http.Response.bytes(utf8.encode(jsonEncode(_pack)), 200);
     if (path.endsWith('/videos/1.mp4')) return http.Response.bytes([1, 2, 3], 200);
+    if (path.endsWith('/contents/thumbs.zip')) {
+      final zip = Archive()
+        ..addFile(ArchiveFile.bytes('1.jpg', [9, 9]))
+        ..addFile(ArchiveFile.bytes('2.jpg', [8, 8]));
+      return http.Response.bytes(ZipEncoder().encode(zip), 200);
+    }
     return http.Response('', 404);
   });
 
@@ -70,6 +77,9 @@ void main() {
     await lib.start();
     expect(lib.imported.map((e) => e.name), ['Pont fessier test', 'Abductions test']);
     final pont = lib.get('pack_1');
+    expect(lib.thumbCount, 2, reason: 'les aperçus arrivent avec la base');
+    expect(lib.thumbFile(pont)!.readAsBytesSync(), [9, 9]);
+    expect(File('${dir.path}/thumbs.zip').existsSync(), isFalse);
     expect(lib.videoFile(pont), isNull);
     expect(lib.remoteVideo(pont), '1.mp4');
     await lib.downloadVideo(pont);

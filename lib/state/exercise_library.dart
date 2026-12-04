@@ -83,6 +83,53 @@ class ExerciseLibrary extends ChangeNotifier {
     return f.existsSync() ? f : null;
   }
 
+  /// Aperçus présents sur le téléphone (noms de fichiers dans `thumbs/`).
+  Set<String> _thumbs = {};
+  int get thumbCount => _thumbs.length;
+
+  /// L'image d'aperçu d'un exercice de la base, si elle est sur le téléphone.
+  File? thumbFile(Exercise e) {
+    final v = e.videoPath;
+    final dir = _contentDir;
+    if (v == null || v.isEmpty || dir == null) return null;
+    final name = '${p.basenameWithoutExtension(v)}.jpg';
+    return _thumbs.contains(name) ? File(p.join(dir.path, 'thumbs', name)) : null;
+  }
+
+  Future<void> _scanThumbs() async {
+    final d = Directory(p.join((await contentDir()).path, 'thumbs'));
+    _thumbs = !await d.exists()
+        ? {}
+        : {
+            await for (final f in d.list())
+              if (f is File && f.path.endsWith('.jpg')) p.basename(f.path),
+          };
+  }
+
+  /// Récupère les aperçus de tous les exercices (un seul fichier d'environ 5 Mo).
+  Future<int> syncThumbs() async {
+    final dir = await contentDir();
+    final zip = await store.fetchThumbs(dir);
+    if (zip == null) return 0;
+    final out = Directory(p.join(dir.path, 'thumbs'));
+    await out.create(recursive: true);
+    final input = InputFileStream(zip.path);
+    try {
+      for (final entry in ZipDecoder().decodeStream(input)) {
+        if (!entry.isFile || !entry.name.toLowerCase().endsWith('.jpg')) continue;
+        final o = OutputFileStream(p.join(out.path, p.basename(entry.name)));
+        entry.writeContent(o);
+        await o.close();
+      }
+    } finally {
+      await input.close();
+    }
+    await zip.delete();
+    await _scanThumbs();
+    notifyListeners();
+    return _thumbs.length;
+  }
+
   /// Le nom de la vidéo dans le dépôt privé, pour un exercice de la base.
   String? remoteVideo(Exercise e) {
     final v = e.videoPath;
@@ -117,18 +164,26 @@ class ExerciseLibrary extends ChangeNotifier {
       loading = false;
     }
     await loadPack();
+    try {
+      await syncThumbs();
+    } catch (e) {
+      debugPrint('Aperçus non téléchargés : $e');
+    }
     return _imported.length;
   }
 
   /// Au démarrage : la base du téléphone, sinon celle du dépôt si le jeton est là.
   Future<void> start() async {
     await loadPack();
-    if (!hasPack && await store.token() != null) {
-      try {
+    if (await store.token() == null) return;
+    try {
+      if (!hasPack) {
         await syncPack();
-      } catch (e) {
-        debugPrint('Base non téléchargée : $e');
+      } else if (_thumbs.isEmpty) {
+        await syncThumbs();
       }
+    } catch (e) {
+      debugPrint('Base non téléchargée : $e');
     }
   }
 
@@ -206,6 +261,7 @@ class ExerciseLibrary extends ChangeNotifier {
         _imported = [];
       }
       videoCount = await dir.list().where((f) => f is File && f.path.toLowerCase().endsWith('.mp4')).length;
+      await _scanThumbs();
     } catch (e) {
       debugPrint('Base d’exercices illisible : $e');
       _imported = [];

@@ -1,15 +1,25 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:video_player/video_player.dart';
 
 import '../data/models.dart';
+import '../state/exercise_library.dart';
 import '../theme/peach_theme.dart';
 import 'peach_icons.dart';
 
-/// Vignette d'un exercice : un booty pour le bas du corps, une icône sinon.
+/// Vignette d'un exercice : l'aperçu de sa vidéo (image, ou la vidéo en
+/// boucle et sans son si [play]), sinon un booty pour le bas du corps ou une icône.
 class ExerciseThumb extends StatelessWidget {
-  const ExerciseThumb({super.key, required this.exercise, this.size = 56, this.index = 0});
+  const ExerciseThumb({super.key, required this.exercise, this.size = 56, this.index = 0, this.play = false});
   final Exercise exercise;
   final double size;
   final int index;
+
+  /// Joue la vidéo en boucle quand elle est sur le téléphone. À garder pour
+  /// une ou deux vignettes à l'écran : chaque vidéo occupe un décodeur.
+  final bool play;
 
   static const _bgs = [Peach.blush, Peach.sand, Color(0xFFFCE0F0)];
 
@@ -27,6 +37,34 @@ class ExerciseThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lib = context.watch<ExerciseLibrary?>();
+    final radius = BorderRadius.circular(size / 4);
+    final video = play ? lib?.videoFile(exercise) : null;
+    final thumb = lib?.thumbFile(exercise);
+    if (video != null || thumb != null) {
+      final still = thumb == null
+          ? Container(color: Colors.white)
+          : Image.file(
+              thumb,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              cacheWidth: (size * 3).round(),
+              errorBuilder: (_, _, _) => _fallback(),
+            );
+      return ClipRRect(
+        borderRadius: radius,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: video == null ? still : _LoopVideo(file: video, still: still),
+        ),
+      );
+    }
+    return _fallback();
+  }
+
+  Widget _fallback() {
     final lower = exercise.category == ExerciseCategory.fessiers || exercise.category == ExerciseCategory.jambes;
     return Container(
       width: size,
@@ -39,6 +77,53 @@ class ExerciseThumb extends StatelessWidget {
               size: size * 0.68,
             )
           : Icon(iconFor(exercise.category), color: Peach.peachDark, size: size * 0.5),
+    );
+  }
+}
+
+/// Vidéo d'aperçu en boucle, sans son, recadrée en carré.
+class _LoopVideo extends StatefulWidget {
+  const _LoopVideo({required this.file, required this.still});
+  final File file;
+  final Widget still;
+
+  @override
+  State<_LoopVideo> createState() => _LoopVideoState();
+}
+
+class _LoopVideoState extends State<_LoopVideo> {
+  late final VideoPlayerController _c = VideoPlayerController.file(
+    widget.file,
+    videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _c
+        .initialize()
+        .then((_) async {
+          await _c.setVolume(0);
+          await _c.setLooping(true);
+          await _c.play();
+          if (mounted) setState(() {});
+        })
+        .catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_c.value.isInitialized) return widget.still;
+    return FittedBox(
+      fit: BoxFit.cover,
+      clipBehavior: Clip.hardEdge,
+      child: SizedBox(width: _c.value.size.width, height: _c.value.size.height, child: VideoPlayer(_c)),
     );
   }
 }

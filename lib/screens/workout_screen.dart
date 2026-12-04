@@ -8,6 +8,7 @@ import '../state/exercise_library.dart';
 import '../theme/peach_theme.dart';
 import '../widgets/animations.dart';
 import '../widgets/common.dart';
+import '../widgets/exercise_thumb.dart';
 import 'exercise_detail_screen.dart';
 import 'exercises_screen.dart';
 import 'summary_screen.dart';
@@ -214,6 +215,8 @@ class _ExerciseBlock extends StatelessWidget {
     final tip = s.coachFor(ex.id, targetReps: targetReps);
     final machine = s.machineSettings[ex.id];
     var work = 0;
+    // La vidéo ne tourne que sur l'exercice en cours, pour ménager le téléphone.
+    final current = s.active!.entries.indexWhere((e) => e.sets.any((x) => !x.done));
     return PeachCard(
       padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
       child: Column(
@@ -221,6 +224,11 @@ class _ExerciseBlock extends StatelessWidget {
         children: [
           Row(
             children: [
+              GestureDetector(
+                onTap: () => ExerciseDetailScreen.open(context, ex.id),
+                child: ExerciseThumb(exercise: ex, size: 56, index: index, play: index == current),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: InkWell(
                   onTap: () =>
