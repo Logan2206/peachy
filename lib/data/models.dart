@@ -205,26 +205,56 @@ class ProgramSession {
   );
 }
 
+/// Le type d'une série, choisi en touchant son numéro pendant la séance.
+enum SetType {
+  normale('Normale', '', 'Une série de travail classique.'),
+  echauffement(
+    'Échauffement',
+    'É',
+    'Charge légère pour préparer le muscle. Ne compte ni dans le volume ni dans les records.',
+  ),
+  degressive('Dégressive', 'D', 'Juste après la série d’avant, sans repos, avec une charge plus légère.'),
+  echec('À l’échec', 'X', 'Jusqu’à ne plus pouvoir faire une seule rep propre.'),
+  reposPause('Repos-pause', 'RP', 'Quelques secondes de pause puis encore quelques reps, avec la même charge.'),
+  negative('Négative', 'N', 'Descente très lente (3 à 5 s), éventuellement avec de l’aide pour remonter.');
+
+  const SetType(this.label, this.short, this.help);
+  final String label;
+
+  /// Lettre affichée à côté du numéro de série.
+  final String short;
+  final String help;
+}
+
 class SetEntry {
-  SetEntry({this.kg = 0, this.reps = 10, this.done = false, this.warmup = false});
+  SetEntry({this.kg = 0, this.reps = 10, this.done = false, bool warmup = false, SetType? type})
+    : type = type ?? (warmup ? SetType.echauffement : SetType.normale);
 
   double kg;
   int reps;
   bool done;
+  SetType type;
 
   /// Série d'échauffement : ne compte ni dans le volume ni dans les records.
-  bool warmup;
+  bool get warmup => type == SetType.echauffement;
 
   double get volume => done && !warmup ? kg * reps : 0;
 
-  Map<String, dynamic> toJson() => {'kg': kg, 'reps': reps, 'done': done, if (warmup) 'warmup': true};
+  Map<String, dynamic> toJson() => {
+    'kg': kg,
+    'reps': reps,
+    'done': done,
+    if (warmup) 'warmup': true,
+    if (type != SetType.normale) 'type': type.name,
+  };
   factory SetEntry.fromJson(Map<String, dynamic> j) => SetEntry(
     kg: (j['kg'] as num).toDouble(),
     reps: j['reps'] as int,
     done: j['done'] as bool,
     warmup: j['warmup'] as bool? ?? false,
+    type: SetType.values.asNameMap()[j['type']],
   );
-  SetEntry copy() => SetEntry(kg: kg, reps: reps, done: done, warmup: warmup);
+  SetEntry copy() => SetEntry(kg: kg, reps: reps, done: done, type: type);
 }
 
 class ExerciseEntry {

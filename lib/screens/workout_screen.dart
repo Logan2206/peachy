@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../data/models.dart';
 import '../state/app_state.dart';
 import '../state/exercise_library.dart';
 import '../theme/peach_theme.dart';
@@ -308,7 +309,9 @@ class _ExerciseBlock extends StatelessWidget {
             child: Row(
               children: [
                 SizedBox(width: 34, child: Text('Série', style: PeachText.label(size: 11))),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
+                SizedBox(width: 62, child: Text('Avant', style: PeachText.label(size: 11))),
+                const SizedBox(width: 6),
                 Expanded(child: Text('Charge (kg)', style: PeachText.label(size: 11))),
                 const SizedBox(width: 8),
                 Expanded(child: Text('Reps', style: PeachText.label(size: 11))),
@@ -321,7 +324,7 @@ class _ExerciseBlock extends StatelessWidget {
               key: ValueKey('${entry.exerciseId}-$j-${entry.sets.length}'),
               entryIndex: index,
               setIndex: j,
-              label: entry.sets[j].warmup ? 'É' : '${++work}',
+              label: entry.sets[j].warmup ? 'É' : '${++work}${entry.sets[j].type.short}',
             ),
           TextButton.icon(
             onPressed: () => s.addSet(index),
@@ -343,7 +346,8 @@ class _SetRow extends StatefulWidget {
   final int entryIndex;
   final int setIndex;
 
-  /// Numéro de la série de travail, ou « É » pour un échauffement.
+  /// Numéro de la série de travail suivi de la lettre de son type (« 3D »),
+  /// ou « É » pour un échauffement.
   final String label;
 
   @override
@@ -369,11 +373,63 @@ class _SetRowState extends State<_SetRow> {
     super.dispose();
   }
 
+  static Color _typeColor(SetType t) => switch (t) {
+    SetType.normale => Peach.ink,
+    SetType.echauffement => Peach.muted,
+    SetType.degressive => Peach.rose,
+    SetType.echec => Peach.brick,
+    SetType.reposPause => Peach.leafDark,
+    SetType.negative => Peach.peachDark,
+  };
+
+  /// Recopie la série de la dernière fois.
+  void _copy(AppState s, SetEntry prev) {
+    HapticFeedback.selectionClick();
+    _kg.text = prev.kg == 0 ? '' : formatKg(prev.kg);
+    _reps.text = '${prev.reps}';
+    s.updateSet(widget.entryIndex, widget.setIndex, kg: prev.kg, reps: prev.reps);
+  }
+
+  Future<void> _pickType(BuildContext context, AppState s, SetEntry set) async {
+    final picked = await showModalBottomSheet<SetType>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('Type de série', style: PeachText.display(size: 20)),
+            ),
+            for (final t in SetType.values)
+              ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: t == set.type ? Peach.accent : Peach.peachPale,
+                  child: Text(
+                    t.short.isEmpty ? '${widget.setIndex + 1}' : t.short,
+                    style: TextStyle(fontWeight: FontWeight.w800, color: _typeColor(t)),
+                  ),
+                ),
+                title: Text(t.label, style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text(t.help),
+                trailing: t == set.type ? const Icon(Icons.check_rounded, color: Peach.accent) : null,
+                onTap: () => Navigator.of(ctx).pop(t),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) s.setType(widget.entryIndex, widget.setIndex, picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final set = s.active!.entries[widget.entryIndex].sets[widget.setIndex];
     final record = s.isRecordSet(widget.entryIndex, widget.setIndex);
+    final prev = s.previousSet(widget.entryIndex, widget.setIndex);
     return Dismissible(
       key: ValueKey('dismiss-${widget.entryIndex}-${widget.setIndex}'),
       direction: DismissDirection.endToStart,
@@ -395,23 +451,56 @@ class _SetRowState extends State<_SetRow> {
           children: [
             SizedBox(
               width: 34,
-              child: record
-                  ? const PopIn(
-                      child: Tooltip(
-                        message: 'Nouveau record !',
-                        child: Icon(Icons.emoji_events_rounded, color: Peach.accent),
-                      ),
+              child: InkWell(
+                key: ValueKey('type-${widget.entryIndex}-${widget.setIndex}'),
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => _pickType(context, s, set),
+                child: SizedBox(
+                  height: 48,
+                  child: Center(
+                    child: record
+                        ? const PopIn(
+                            child: Tooltip(
+                              message: 'Nouveau record !',
+                              child: Icon(Icons.emoji_events_rounded, color: Peach.accent),
+                            ),
+                          )
+                        : Tooltip(
+                            message: set.type == SetType.normale ? 'Série ${widget.label}' : set.type.label,
+                            child: Text(
+                              widget.label,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontWeight: FontWeight.w800, color: _typeColor(set.type)),
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            SizedBox(
+              width: 62,
+              child: prev == null
+                  ? const Text(
+                      '–',
+                      style: TextStyle(color: Peach.muted, fontWeight: FontWeight.w700),
                     )
-                  : Tooltip(
-                      message: set.warmup ? 'Échauffement' : 'Série ${widget.label}',
-                      child: Text(
-                        widget.label,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontWeight: FontWeight.w800, color: set.warmup ? Peach.muted : Peach.ink),
+                  : InkWell(
+                      key: ValueKey('prev-${widget.entryIndex}-${widget.setIndex}'),
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => _copy(s, prev),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        child: Text(
+                          prev.kg > 0 ? '${formatKg(prev.kg)}×${prev.reps}' : '${prev.reps} reps',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Peach.muted, fontWeight: FontWeight.w700, fontSize: 13),
+                        ),
                       ),
                     ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             Expanded(
               child: _NumField(
                 controller: _kg,

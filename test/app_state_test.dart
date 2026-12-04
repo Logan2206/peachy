@@ -186,6 +186,43 @@ void main() {
     expect(s.active, isNull);
   });
 
+  test('rappel de la série d’avant, série par série, et types de série', () async {
+    final s = make();
+    s.startProgram(programs.firstWhere((p) => p.id == 'A'));
+    final hip = s.active!.entries.indexWhere((e) => e.exerciseId == 'hipthrust');
+    final sets = s.active!.entries[hip].sets;
+    final work = [
+      for (var i = 0; i < sets.length; i++)
+        if (!sets[i].warmup) i,
+    ];
+    for (final (k, i) in work.indexed) {
+      s.updateSet(hip, i, kg: 80 + k * 5.0, reps: 10 - k);
+      s.toggleSet(hip, i);
+    }
+    s.setType(hip, work.last, SetType.echec);
+    expect(s.previousSet(hip, work.first), isNull, reason: 'première fois');
+    now = now.add(const Duration(minutes: 50));
+    await s.finishWorkout(mood: Mood.ok);
+    expect(s.logs.first.entries.firstWhere((e) => e.exerciseId == 'hipthrust').sets.last.type, SetType.echec);
+
+    now = now.add(const Duration(days: 2));
+    s.startProgram(programs.firstWhere((p) => p.id == 'A'));
+    final h2 = s.active!.entries.indexWhere((e) => e.exerciseId == 'hipthrust');
+    final sets2 = s.active!.entries[h2].sets;
+    final work2 = [
+      for (var i = 0; i < sets2.length; i++)
+        if (!sets2[i].warmup) i,
+    ];
+    expect(s.previousSet(h2, work2[0])!.kg, 80);
+    expect(s.previousSet(h2, work2[1])!.kg, 85);
+    expect(s.previousSet(h2, work2[1])!.reps, 9);
+
+    // Une dégressive juste après : repos court.
+    s.setType(h2, work2[1], SetType.degressive);
+    s.toggleSet(h2, work2[0]);
+    expect(s.restRemaining, 10);
+  });
+
   test('formatting helpers', () {
     expect(formatKg(12.5), '12,5');
     expect(formatKg(100), '100');

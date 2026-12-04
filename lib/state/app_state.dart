@@ -317,6 +317,29 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setType(int entry, int set, SetType type) {
+    active!.entries[entry].sets[set].type = type;
+    _saveActive();
+    notifyListeners();
+  }
+
+  /// La même série la dernière fois : la n-ième série d'échauffement face à
+  /// la n-ième d'échauffement, la n-ième de travail face à la n-ième de travail.
+  SetEntry? previousSet(int entry, int set) {
+    final e = active!.entries[entry];
+    final s = e.sets[set];
+    final rank = e.sets.take(set).where((x) => x.warmup == s.warmup).length;
+    for (final l in logs) {
+      for (final past in l.entries) {
+        if (past.exerciseId != e.exerciseId) continue;
+        final same = past.sets.where((x) => x.done && x.warmup == s.warmup).toList();
+        if (same.isEmpty) continue;
+        return rank < same.length ? same[rank] : null;
+      }
+    }
+    return null;
+  }
+
   void toggleSet(int entry, int set) {
     final e = active!.entries[entry];
     final s = e.sets[set];
@@ -324,7 +347,13 @@ class AppState extends ChangeNotifier {
     if (s.done) {
       final ex = library.get(e.exerciseId);
       final next = _nextSetLabel(entry, set);
-      startRest(s.warmup ? 60 : profile.restSeconds, exerciseName: ex.name, next: next);
+      final following = set + 1 < e.sets.length ? e.sets[set + 1].type : null;
+      final rest = switch (following) {
+        SetType.degressive => 10,
+        SetType.reposPause => 15,
+        _ => s.warmup ? 60 : profile.restSeconds,
+      };
+      startRest(rest, exerciseName: ex.name, next: next);
     }
     _saveActive();
     notifyListeners();
