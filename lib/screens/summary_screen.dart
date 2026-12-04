@@ -92,6 +92,36 @@ class _SummaryScreenState extends State<SummaryScreen> {
                       ),
                     ],
                   ),
+                  if (s.setsByZone(_saved?.entries ?? w!.entries) case final zones when zones.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    PeachCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Muscles travaillés', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final z in zones.entries)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: Peach.blush,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    '${z.key} · ${z.value} série${z.value > 1 ? 's' : ''}',
+                                    style: const TextStyle(fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (_records.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     PeachCard(

@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../data/catalog.dart';
 import '../state/app_state.dart';
 import '../state/exercise_library.dart';
 import '../theme/peach_theme.dart';
 import '../widgets/animations.dart';
 import '../widgets/common.dart';
 import 'home_shell.dart';
+import 'planner_screen.dart';
 import 'workout_screen.dart';
 
 class ProgramsScreen extends StatelessWidget {
@@ -23,40 +23,77 @@ class ProgramsScreen extends StatelessWidget {
         Text('Programmes', style: PeachText.display(size: 30)),
         const SizedBox(height: 4),
         Text(
-          'Booty Builder · 8 semaines · semaine ${s.programWeek.clamp(1, 8)}',
+          s.customProgram == null
+              ? '${s.programLabel} · semaine ${s.programWeek.clamp(1, 8)}'
+              : '${s.programLabel} · semaine ${s.programWeek}',
           style: PeachText.label(size: 15, color: Peach.brick),
         ),
         const SizedBox(height: 18),
         PeachCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          color: Peach.blush,
+          onTap: () => PlannerScreen.open(context),
+          child: Row(
             children: [
-              Text('Progression du programme', style: PeachText.label()),
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: (s.logs.where((l) => l.programId != null).length / 24).clamp(0, 1)),
-                  duration: const Duration(milliseconds: 900),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, v, _) => LinearProgressIndicator(
-                    value: v,
-                    minHeight: 12,
-                    backgroundColor: Peach.peachPale,
-                    color: Peach.accent,
-                  ),
+              const Icon(Icons.auto_fix_high_rounded, color: Peach.pink, size: 30),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Créer mon programme', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                    Text(
+                      'Objectif, jours, durée, zones et zone fragile',
+                      style: TextStyle(color: Peach.muted, fontSize: 13),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                '${s.logs.where((l) => l.programId != null).length} / 24 séances',
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
+              const Icon(Icons.chevron_right_rounded, color: Peach.muted),
             ],
           ),
         ),
+        if (s.customProgram != null) ...[
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => s.clearCustomProgram(),
+              child: const Text('Revenir au programme Booty Builder'),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        if (s.customProgram == null)
+          PeachCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Progression du programme', style: PeachText.label()),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: (s.logs.where((l) => l.programId != null).length / 24).clamp(0, 1)),
+                    duration: const Duration(milliseconds: 900),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, v, _) => LinearProgressIndicator(
+                      value: v,
+                      minHeight: 12,
+                      backgroundColor: Peach.peachPale,
+                      color: Peach.accent,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${s.logs.where((l) => l.programId != null).length} / 24 séances',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+          ),
         const SizedBox(height: 18),
-        for (final (i, p) in programs.indexed) ...[
+        for (final (i, p) in s.activePrograms.indexed) ...[
           FadeSlideIn(
             delay: Duration(milliseconds: 80 * i),
             child: PeachCard(

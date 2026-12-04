@@ -93,8 +93,11 @@ void main() {
     expect(s.nextProgram.id, 'B');
     now = now.add(const Duration(days: 2));
     s.startProgram(programs.first);
-    s.updateSet(0, 0, kg: 100, reps: 6);
-    s.toggleSet(0, 0);
+    final first = s.active!.entries[0].sets.indexWhere((x) => !x.warmup);
+    expect(first, 2, reason: 'deux séries d’échauffement avant le hip thrust');
+    s.updateSet(0, first, kg: 100, reps: 6);
+    s.toggleSet(0, first);
+    expect(s.isRecordSet(0, first), isTrue);
     expect(s.sessionRecords().single.kg, 100);
     expect(s.sessionRecords().single.previous, 90);
     await s.finishWorkout();
@@ -104,12 +107,28 @@ void main() {
     expect(s.badges().firstWhere((b) => b.title.startsWith('Pêche d’or')).unlocked, isTrue);
   });
 
-  test('new program prefills last used weight', () async {
+  test('the coach prefills the next weight, with warm-ups', () async {
     final s = make();
     await doSession(s, hipKg: 85);
     now = now.add(const Duration(days: 2));
     s.startProgram(programs.first);
-    expect(s.active!.entries.first.sets.first.kg, 85);
+    final sets = s.active!.entries.first.sets;
+    expect(sets.where((x) => x.warmup).map((x) => x.kg), [45, 65]);
+    expect(sets.where((x) => !x.warmup).first.kg, 87.5, reason: 'toutes les séries validées : +2,5 kg');
+    expect(s.coachFor('hipthrust', targetReps: 8)!.change, 1);
+  });
+
+  test('machine settings and custom program are kept', () async {
+    final s = make();
+    await s.setMachineSetting('abduction', 'Siège 4');
+    await s.saveCustomProgram([programs[2], programs[0]], 'Mon programme');
+    expect(s.nextProgram.id, 'C');
+    final r = make();
+    expect(r.machineSettings['abduction'], 'Siège 4');
+    expect(r.activePrograms.map((p) => p.id), ['C', 'A']);
+    expect(r.programLabel, 'Mon programme');
+    await r.clearCustomProgram();
+    expect(make().customProgram, isNull);
   });
 
   test('week view, streak and calendar', () async {

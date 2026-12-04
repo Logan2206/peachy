@@ -137,6 +137,32 @@ class ExerciseDetailScreen extends StatelessWidget {
                   height: 100,
                 ),
               ],
+              if (s.coachFor(ex.id) case final tip?) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'Prochaine fois : ${tip.kg > 0 ? '${formatKg(tip.kg)} kg × ' : ''}${tip.reps}. ${tip.why}',
+                  style: const TextStyle(color: Peach.leafDark, fontWeight: FontWeight.w700),
+                ),
+              ],
+              const Divider(color: Peach.lineSoft, height: 24),
+              InkWell(
+                onTap: () => editMachineSetting(context, ex.id, ex.name),
+                child: Row(
+                  children: [
+                    const Icon(Icons.tune_rounded, color: Peach.brick, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        s.machineSettings[ex.id] == null
+                            ? 'Noter mes réglages de machine'
+                            : 'Réglages : ${s.machineSettings[ex.id]}',
+                        style: const TextStyle(fontWeight: FontWeight.w700, color: Peach.brick),
+                      ),
+                    ),
+                    const Icon(Icons.edit_rounded, size: 18, color: Peach.muted),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

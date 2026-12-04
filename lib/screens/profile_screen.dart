@@ -190,6 +190,20 @@ class ProfileScreen extends StatelessWidget {
               Row(
                 children: [
                   const Expanded(
+                    child: Text('Séries d’échauffement', style: TextStyle(fontWeight: FontWeight.w800)),
+                  ),
+                  Switch(
+                    value: p.warmups,
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: Peach.accent,
+                    onChanged: (v) => s.updateProfile((x) => x.warmups = v),
+                  ),
+                ],
+              ),
+              const Divider(color: Peach.lineSoft),
+              Row(
+                children: [
+                  const Expanded(
                     child: Text('Niveau', style: TextStyle(fontWeight: FontWeight.w800)),
                   ),
                   DropdownButton<Level>(

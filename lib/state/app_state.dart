@@ -9,6 +9,7 @@ import '../data/catalog.dart';
 import '../data/models.dart';
 import '../services/health_service.dart';
 import '../services/notification_service.dart';
+import 'coach.dart';
 import 'exercise_library.dart';
 
 /// Une séance en cours (pas encore enregistrée).
@@ -71,6 +72,8 @@ class AppState extends ChangeNotifier {
   static const _kMeasures = 'measures';
   static const _kActive = 'active';
   static const _kFavs = 'favorites';
+  static const _kPlan = 'custom_program';
+  static const _kMachine = 'machine_settings';
 
   final SharedPreferences _prefs;
   final ExerciseLibrary library;
@@ -85,6 +88,13 @@ class AppState extends ChangeNotifier {
   ActiveWorkout? active;
   Set<String> favorites = {};
 
+  /// Programme créé avec le planificateur (null = Booty Builder).
+  List<ProgramSession>? customProgram;
+  String? customProgramLabel;
+
+  /// Réglages de machine notés par exercice (« siège 4, dossier 2 »).
+  Map<String, String> machineSettings = {};
+
   DateTime get now => _clock();
 
   // ---------------------------------------------------------------- stockage
@@ -97,6 +107,14 @@ class AppState extends ChangeNotifier {
     final a = _prefs.getString(_kActive);
     active = a == null ? null : ActiveWorkout.fromJson(jsonDecode(a) as Map<String, dynamic>);
     favorites = {...?_prefs.getStringList(_kFavs)};
+    final plan = _prefs.getString(_kPlan);
+    if (plan != null) {
+      final j = jsonDecode(plan) as Map<String, dynamic>;
+      customProgram = (j['sessions'] as List).map((e) => ProgramSession.fromJson(e as Map<String, dynamic>)).toList();
+      customProgramLabel = j['label'] as String?;
+    }
+    final machine = _prefs.getString(_kMachine);
+    if (machine != null) machineSettings = (jsonDecode(machine) as Map).cast<String, String>();
   }
 
   List<Map<String, dynamic>> _decodeList(String key) {
@@ -181,23 +199,95 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  /// Ce que le coach propose pour cet exercice (d'après les séances enregistrées).
+  CoachTip? coachFor(String exerciseId, {int? targetReps}) {
+    final e = library.find(exerciseId);
+    return e == null ? null : Coach.suggest(logs, e, targetReps: targetReps);
+  }
+
+  List<SetEntry> _plannedSets(String exerciseId, int sets, int reps, {bool warmup = false}) {
+    final tip = coachFor(exerciseId, targetReps: reps);
+    final kg = tip?.kg ?? lastKg(exerciseId) ?? 0;
+    final r = tip?.reps ?? reps;
+    return [
+      if (warmup) ...Coach.warmups(kg, library.get(exerciseId).equipment),
+      for (var i = 0; i < sets; i++) SetEntry(kg: kg, reps: r),
+    ];
+  }
+
   void startProgram(ProgramSession p) {
     if (active != null) return;
+    final ids = [
+      for (final pe in p.exercises)
+        if (library.find(pe.exerciseId) != null) pe,
+    ];
     active = ActiveWorkout(
       name: p.name,
       programId: p.id,
       start: now,
       entries: [
-        for (final pe in p.exercises)
-          if (library.find(pe.exerciseId) != null)
-            ExerciseEntry(
-              exerciseId: pe.exerciseId,
-              target: pe.target,
-              sets: List.generate(pe.sets, (_) => SetEntry(kg: lastKg(pe.exerciseId) ?? 0, reps: pe.reps)),
-            ),
+        for (final (i, pe) in ids.indexed)
+          ExerciseEntry(
+            exerciseId: pe.exerciseId,
+            target: pe.target,
+            sets: _plannedSets(pe.exerciseId, pe.sets, pe.reps, warmup: i == 0 && profile.warmups),
+          ),
       ],
     );
     _saveActive();
+    notifyListeners();
+  }
+
+  /// Ajoute deux séries d'échauffement avant les séries de travail.
+  void addWarmups(int entry) {
+    final e = active!.entries[entry];
+    if (e.sets.any((s) => s.warmup)) return;
+    final work = e.workSets.isEmpty ? 0.0 : e.workSets.first.kg;
+    final w = Coach.warmups(work, library.get(e.exerciseId).equipment);
+    if (w.isEmpty) return;
+    e.sets.insertAll(0, w);
+    _saveActive();
+    notifyListeners();
+  }
+
+  /// Vrai si cette série bat le record de l'exercice (la première à cette charge).
+  bool isRecordSet(int entry, int set) {
+    final e = active!.entries[entry];
+    final s = e.sets[set];
+    if (!s.done || s.warmup || s.kg <= 0) return false;
+    final prev = bestKg(e.exerciseId);
+    if (prev == null || s.kg <= prev) return false;
+    final first = e.sets.indexWhere((x) => x.done && !x.warmup && x.kg == e.bestKg);
+    return first == set;
+  }
+
+  Future<void> setMachineSetting(String exerciseId, String text) async {
+    final t = text.trim();
+    if (t.isEmpty) {
+      machineSettings.remove(exerciseId);
+    } else {
+      machineSettings[exerciseId] = t;
+    }
+    await _prefs.setString(_kMachine, jsonEncode(machineSettings));
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------- programme
+
+  List<ProgramSession> get activePrograms => customProgram ?? programs;
+  String get programLabel => customProgramLabel ?? 'Booty Builder · 8 semaines';
+
+  Future<void> saveCustomProgram(List<ProgramSession> sessions, String label) async {
+    customProgram = sessions;
+    customProgramLabel = label;
+    await _prefs.setString(_kPlan, jsonEncode({'label': label, 'sessions': sessions.map((e) => e.toJson()).toList()}));
+    notifyListeners();
+  }
+
+  Future<void> clearCustomProgram() async {
+    customProgram = null;
+    customProgramLabel = null;
+    await _prefs.remove(_kPlan);
     notifyListeners();
   }
 
@@ -212,13 +302,7 @@ class AppState extends ChangeNotifier {
   void addExerciseToWorkout(String exerciseId) {
     active ??= ActiveWorkout(name: 'Séance libre', start: now, entries: []);
     if (active!.entries.any((e) => e.exerciseId == exerciseId)) return;
-    final kg = lastKg(exerciseId) ?? 0;
-    active!.entries.add(
-      ExerciseEntry(
-        exerciseId: exerciseId,
-        sets: List.generate(3, (_) => SetEntry(kg: kg, reps: 10)),
-      ),
-    );
+    active!.entries.add(ExerciseEntry(exerciseId: exerciseId, sets: _plannedSets(exerciseId, 3, 10)));
     _saveActive();
     notifyListeners();
   }
@@ -240,7 +324,7 @@ class AppState extends ChangeNotifier {
     if (s.done) {
       final ex = library.get(e.exerciseId);
       final next = _nextSetLabel(entry, set);
-      startRest(profile.restSeconds, exerciseName: ex.name, next: next);
+      startRest(s.warmup ? 60 : profile.restSeconds, exerciseName: ex.name, next: next);
     }
     _saveActive();
     notifyListeners();
@@ -495,6 +579,25 @@ class AppState extends ChangeNotifier {
     return out;
   }
 
+  /// La zone d'un exercice : zone booty si elle existe, sinon la catégorie.
+  String zoneOf(String exerciseId) {
+    final e = library.get(exerciseId);
+    return e.group?.label ?? (e.category == ExerciseCategory.fessiers ? 'Fessiers' : e.category.label);
+  }
+
+  /// Séries de travail faites par zone (pour la semaine, ou une séance).
+  Map<String, int> setsByZone(Iterable<ExerciseEntry> entries) {
+    final out = <String, int>{};
+    for (final e in entries) {
+      final n = e.workSets.where((s) => s.done).length;
+      if (n == 0) continue;
+      final z = zoneOf(e.exerciseId);
+      out[z] = (out[z] ?? 0) + n;
+    }
+    final sorted = out.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    return {for (final e in sorted) e.key: e.value};
+  }
+
   DateTime _monday(DateTime d) {
     final day = DateTime(d.year, d.month, d.day);
     return day.subtract(Duration(days: day.weekday - 1));
@@ -542,9 +645,10 @@ class AppState extends ChangeNotifier {
   /// Prochaine séance du programme (rotation A → B → C).
   ProgramSession get nextProgram {
     final last = logs.where((l) => l.programId != null).firstOrNull;
-    if (last == null) return programs.first;
-    final i = programs.indexWhere((p) => p.id == last.programId);
-    return programs[(i + 1) % programs.length];
+    final list = activePrograms;
+    if (last == null) return list.first;
+    final i = list.indexWhere((p) => p.id == last.programId);
+    return list[(i + 1) % list.length];
   }
 
   int get programWeek => (logs.where((l) => l.programId != null).length ~/ 3) + 1;

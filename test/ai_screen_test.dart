@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peachy/data/models.dart';
 import 'package:peachy/screens/ai_exercise_screen.dart';
+import 'package:peachy/screens/planner_screen.dart';
 import 'package:peachy/services/claude_service.dart';
 import 'package:peachy/state/app_state.dart';
 import 'package:peachy/state/exercise_library.dart';
@@ -112,5 +113,42 @@ void main() {
     expect(created.source, ExerciseSource.custom);
     expect(created.group, MuscleGroup.moyen);
     expect(created.steps, hasLength(2));
+  });
+
+  testWidgets('le planificateur propose et enregistre un programme', (t) async {
+    t.view.physicalSize = const Size(1080, 2340);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final lib = ExerciseLibrary(prefs: prefs, contentDir: Directory.systemTemp.createTempSync('peachy'));
+    final state = AppState(prefs: prefs, library: lib, health: FakeHealth(), notifications: FakeNotifications());
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: state),
+          ChangeNotifierProvider.value(value: lib),
+        ],
+        child: MaterialApp(
+          theme: buildPeachTheme(),
+          home: Builder(
+            builder: (c) => TextButton(onPressed: () => PlannerScreen.open(c), child: const Text('go')),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('go'));
+    await _settle(t);
+    await t.tap(find.text('4'));
+    await _settle(t);
+    await t.scrollUntilVisible(find.textContaining('Séance D'), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.textContaining('Séance D'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Utiliser ce programme'), 300, scrollable: find.byType(Scrollable).first);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -300));
+    await _settle(t);
+    await t.tap(find.text('Utiliser ce programme'));
+    await _settle(t);
+    expect(state.customProgram, hasLength(4));
+    expect(t.takeException(), isNull);
   });
 }

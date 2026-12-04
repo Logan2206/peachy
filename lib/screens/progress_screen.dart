@@ -94,13 +94,65 @@ class _ProgressScreenState extends State<ProgressScreen> {
     double oneRm = 0;
     for (final l in s.logs) {
       for (final e in l.entries.where((e) => e.exerciseId == _chartEx)) {
-        for (final set in e.sets) {
+        for (final set in e.workSets) {
           final est = set.kg * (1 + set.reps / 30);
           if (est > oneRm) oneRm = est;
         }
       }
     }
+    final zones = s.setsByZone(s.weekLogs.expand((l) => l.entries));
+    final maxSets = zones.values.fold(0, (a, b) => b > a ? b : a).clamp(12, 999);
     return [
+      PeachCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Séries par zone cette semaine', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            const SizedBox(height: 2),
+            const Text(
+              'Repère : 10 à 20 séries par semaine pour faire pousser un muscle.',
+              style: TextStyle(color: Peach.muted, fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            if (zones.isEmpty)
+              const Text('Pas encore de série cette semaine.', style: TextStyle(fontWeight: FontWeight.w700))
+            else
+              for (final z in zones.entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 120,
+                        child: Text(z.key, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: LinearProgressIndicator(
+                            value: z.value / maxSets,
+                            minHeight: 10,
+                            backgroundColor: Peach.peachPale,
+                            color: z.value >= 10 ? Peach.leafDark : Peach.accent,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        width: 28,
+                        child: Text(
+                          '${z.value}',
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 14),
       SizedBox(
         height: 42,
         child: ListView(

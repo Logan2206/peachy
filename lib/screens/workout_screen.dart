@@ -209,7 +209,10 @@ class _ExerciseBlock extends StatelessWidget {
     final s = context.watch<AppState>();
     final entry = s.active!.entries[index];
     final ex = context.watch<ExerciseLibrary>().get(entry.exerciseId);
-    final last = s.lastKg(ex.id);
+    final targetReps = int.tryParse(entry.target?.split('×').last.trim() ?? '');
+    final tip = s.coachFor(ex.id, targetReps: targetReps);
+    final machine = s.machineSettings[ex.id];
+    var work = 0;
     return PeachCard(
       padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
       child: Column(
@@ -229,7 +232,7 @@ class _ExerciseBlock extends StatelessWidget {
                       Text(
                         [
                           if (entry.target != null) 'Objectif ${entry.target}',
-                          last == null ? 'première fois' : 'dernière fois ${formatKg(last)} kg',
+                          tip == null ? 'première fois' : 'dernière fois ${tip.last}',
                         ].join(' · '),
                         style: PeachText.label(size: 12),
                       ),
@@ -237,13 +240,68 @@ class _ExerciseBlock extends StatelessWidget {
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Retirer l’exercice',
-                onPressed: () => s.removeExercise(index),
-                icon: const Icon(Icons.close_rounded, color: Peach.muted),
+              PopupMenuButton<String>(
+                tooltip: 'Options de l’exercice',
+                icon: const Icon(Icons.more_vert_rounded, color: Peach.muted),
+                onSelected: (v) => switch (v) {
+                  'machine' => editMachineSetting(context, ex.id, ex.name),
+                  'warmup' => s.addWarmups(index),
+                  _ => s.removeExercise(index),
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'machine', child: Text('Réglages de la machine')),
+                  if (!entry.sets.any((x) => x.warmup))
+                    const PopupMenuItem(value: 'warmup', child: Text('Ajouter l’échauffement')),
+                  const PopupMenuItem(value: 'remove', child: Text('Retirer l’exercice')),
+                ],
               ),
             ],
           ),
+          if (tip != null)
+            Container(
+              margin: const EdgeInsets.only(top: 6, right: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(color: Peach.leafSoft, borderRadius: BorderRadius.circular(14)),
+              child: Row(
+                children: [
+                  Icon(
+                    tip.change > 0
+                        ? Icons.trending_up_rounded
+                        : tip.change < 0
+                        ? Icons.trending_down_rounded
+                        : Icons.trending_flat_rounded,
+                    color: Peach.leafDark,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Coach : ${tip.kg > 0 ? '${formatKg(tip.kg)} kg × ' : ''}${tip.reps}. ${tip.why}',
+                      style: const TextStyle(color: Peach.leafDark, fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (machine != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, right: 8),
+              child: InkWell(
+                onTap: () => editMachineSetting(context, ex.id, ex.name),
+                child: Row(
+                  children: [
+                    const Icon(Icons.tune_rounded, size: 18, color: Peach.brick),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Réglages : $machine',
+                        style: const TextStyle(color: Peach.brick, fontWeight: FontWeight.w700, fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           const SizedBox(height: 6),
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -259,7 +317,12 @@ class _ExerciseBlock extends StatelessWidget {
             ),
           ),
           for (var j = 0; j < entry.sets.length; j++)
-            _SetRow(key: ValueKey('${entry.exerciseId}-$j-${entry.sets.length}'), entryIndex: index, setIndex: j),
+            _SetRow(
+              key: ValueKey('${entry.exerciseId}-$j-${entry.sets.length}'),
+              entryIndex: index,
+              setIndex: j,
+              label: entry.sets[j].warmup ? 'É' : '${++work}',
+            ),
           TextButton.icon(
             onPressed: () => s.addSet(index),
             icon: const Icon(Icons.add_rounded, size: 18),
@@ -276,9 +339,12 @@ class _ExerciseBlock extends StatelessWidget {
 }
 
 class _SetRow extends StatefulWidget {
-  const _SetRow({super.key, required this.entryIndex, required this.setIndex});
+  const _SetRow({super.key, required this.entryIndex, required this.setIndex, required this.label});
   final int entryIndex;
   final int setIndex;
+
+  /// Numéro de la série de travail, ou « É » pour un échauffement.
+  final String label;
 
   @override
   State<_SetRow> createState() => _SetRowState();
@@ -307,6 +373,7 @@ class _SetRowState extends State<_SetRow> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final set = s.active!.entries[widget.entryIndex].sets[widget.setIndex];
+    final record = s.isRecordSet(widget.entryIndex, widget.setIndex);
     return Dismissible(
       key: ValueKey('dismiss-${widget.entryIndex}-${widget.setIndex}'),
       direction: DismissDirection.endToStart,
@@ -321,18 +388,28 @@ class _SetRowState extends State<_SetRow> {
         margin: const EdgeInsets.only(top: 6, right: 8),
         padding: const EdgeInsets.symmetric(vertical: 4),
         decoration: BoxDecoration(
-          color: set.done ? Peach.blush : Colors.transparent,
+          color: set.done ? (set.warmup ? Peach.cream : Peach.blush) : Colors.transparent,
           borderRadius: BorderRadius.circular(14),
         ),
         child: Row(
           children: [
             SizedBox(
               width: 34,
-              child: Text(
-                '${widget.setIndex + 1}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
+              child: record
+                  ? const PopIn(
+                      child: Tooltip(
+                        message: 'Nouveau record !',
+                        child: Icon(Icons.emoji_events_rounded, color: Peach.accent),
+                      ),
+                    )
+                  : Tooltip(
+                      message: set.warmup ? 'Échauffement' : 'Série ${widget.label}',
+                      child: Text(
+                        widget.label,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontWeight: FontWeight.w800, color: set.warmup ? Peach.muted : Peach.ink),
+                      ),
+                    ),
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -418,4 +495,27 @@ class _NumField extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Noter les réglages d'une machine (siège, dossier, butée…), gardés pour la prochaine fois.
+Future<void> editMachineSetting(BuildContext context, String exerciseId, String name) async {
+  final s = context.read<AppState>();
+  final c = TextEditingController(text: s.machineSettings[exerciseId] ?? '');
+  final res = await showDialog<String>(
+    context: context,
+    builder: (d) => AlertDialog(
+      title: Text('Réglages · $name'),
+      content: TextField(
+        controller: c,
+        autofocus: true,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(hintText: 'Ex. siège 4, dossier 2, butée 3'),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d), child: const Text('Annuler')),
+        TextButton(onPressed: () => Navigator.pop(d, c.text), child: const Text('Enregistrer')),
+      ],
+    ),
+  );
+  if (res != null) await s.setMachineSetting(exerciseId, res);
 }

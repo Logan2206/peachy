@@ -83,3 +83,17 @@ lib/
 ```
 
 Polices : Nunito Sans, Bricolage Grotesque et Pacifico (SIL Open Font License).
+
+## Créer un exercice avec Claude
+
+Exercices › bouton ✨ : prends la machine en photo (ou tape un nom). Claude cherche d'abord dans ta bibliothèque
+(doublon, autres exercices sur la même machine), sinon il rédige la fiche, que tu relis et modifies avant l'ajout.
+La clé API Anthropic est collée une fois dans l'appli et rangée chiffrée sur le téléphone (Android Keystore).
+
+## Inspiré d'Orbit
+
+- Coach de charge (double progression : tout validé → +2,5 kg, ou +1 kg aux haltères ; bloquée 3 fois → −10 %).
+- Séries d'échauffement (50 % × 10, 75 % × 5) sur le premier exercice, réglable dans Profil.
+- Réglages de machine mémorisés par exercice, records signalés série par série.
+- Bilan : muscles travaillés. Progrès : séries par zone dans la semaine.
+- Planificateur : objectif, jours, durée, niveau, zones prioritaires, zone fragile.

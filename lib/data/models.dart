@@ -166,6 +166,10 @@ class PlannedExercise {
   final int sets;
   final int reps;
   String get target => '$sets × $reps';
+
+  Map<String, dynamic> toJson() => {'id': exerciseId, 'sets': sets, 'reps': reps};
+  factory PlannedExercise.fromJson(Map<String, dynamic> j) =>
+      PlannedExercise(j['id'] as String, sets: j['sets'] as int, reps: j['reps'] as int);
 }
 
 class ProgramSession {
@@ -184,21 +188,43 @@ class ProgramSession {
   final int minutes;
 
   int get totalSets => exercises.fold(0, (a, e) => a + e.sets);
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'letter': letter,
+    'name': name,
+    'minutes': minutes,
+    'exercises': exercises.map((e) => e.toJson()).toList(),
+  };
+  factory ProgramSession.fromJson(Map<String, dynamic> j) => ProgramSession(
+    id: j['id'] as String,
+    letter: j['letter'] as String,
+    name: j['name'] as String,
+    minutes: j['minutes'] as int,
+    exercises: (j['exercises'] as List).map((e) => PlannedExercise.fromJson(e as Map<String, dynamic>)).toList(),
+  );
 }
 
 class SetEntry {
-  SetEntry({this.kg = 0, this.reps = 10, this.done = false});
+  SetEntry({this.kg = 0, this.reps = 10, this.done = false, this.warmup = false});
 
   double kg;
   int reps;
   bool done;
 
-  double get volume => done ? kg * reps : 0;
+  /// Série d'échauffement : ne compte ni dans le volume ni dans les records.
+  bool warmup;
 
-  Map<String, dynamic> toJson() => {'kg': kg, 'reps': reps, 'done': done};
-  factory SetEntry.fromJson(Map<String, dynamic> j) =>
-      SetEntry(kg: (j['kg'] as num).toDouble(), reps: j['reps'] as int, done: j['done'] as bool);
-  SetEntry copy() => SetEntry(kg: kg, reps: reps, done: done);
+  double get volume => done && !warmup ? kg * reps : 0;
+
+  Map<String, dynamic> toJson() => {'kg': kg, 'reps': reps, 'done': done, if (warmup) 'warmup': true};
+  factory SetEntry.fromJson(Map<String, dynamic> j) => SetEntry(
+    kg: (j['kg'] as num).toDouble(),
+    reps: j['reps'] as int,
+    done: j['done'] as bool,
+    warmup: j['warmup'] as bool? ?? false,
+  );
+  SetEntry copy() => SetEntry(kg: kg, reps: reps, done: done, warmup: warmup);
 }
 
 class ExerciseEntry {
@@ -209,7 +235,8 @@ class ExerciseEntry {
   final String? target;
 
   double get volume => sets.fold(0, (a, s) => a + s.volume);
-  double get bestKg => sets.where((s) => s.done).fold(0, (a, s) => s.kg > a ? s.kg : a);
+  Iterable<SetEntry> get workSets => sets.where((s) => !s.warmup);
+  double get bestKg => workSets.where((s) => s.done).fold(0, (a, s) => s.kg > a ? s.kg : a);
 
   Map<String, dynamic> toJson() => {
     'exerciseId': exerciseId,
@@ -267,7 +294,7 @@ class WorkoutLog {
   WatchStats? watch;
 
   double get volume => entries.fold(0, (a, e) => a + e.volume);
-  int get doneSets => entries.fold(0, (a, e) => a + e.sets.where((s) => s.done).length);
+  int get doneSets => entries.fold(0, (a, e) => a + e.workSets.where((s) => s.done).length);
   Duration get duration => end.difference(start);
 
   Map<String, dynamic> toJson() => {
@@ -366,6 +393,7 @@ class Profile {
     this.reminderHour = 18,
     this.reminderMinute = 0,
     this.restSeconds = 90,
+    this.warmups = true,
     this.watchLinked = false,
     this.lastWatchSync,
   });
@@ -380,6 +408,9 @@ class Profile {
   int reminderHour;
   int reminderMinute;
   int restSeconds;
+
+  /// Proposer des séries d'échauffement sur le premier gros exercice.
+  bool warmups;
   bool watchLinked;
   DateTime? lastWatchSync;
 
@@ -394,6 +425,7 @@ class Profile {
     'reminderHour': reminderHour,
     'reminderMinute': reminderMinute,
     'restSeconds': restSeconds,
+    'warmups': warmups,
     'watchLinked': watchLinked,
     'lastWatchSync': lastWatchSync?.toIso8601String(),
   };
@@ -413,6 +445,7 @@ class Profile {
     reminderHour: j['reminderHour'] as int? ?? 18,
     reminderMinute: j['reminderMinute'] as int? ?? 0,
     restSeconds: j['restSeconds'] as int? ?? 90,
+    warmups: j['warmups'] as bool? ?? true,
     watchLinked: j['watchLinked'] as bool? ?? false,
     lastWatchSync: j['lastWatchSync'] == null ? null : DateTime.parse(j['lastWatchSync'] as String),
   );
