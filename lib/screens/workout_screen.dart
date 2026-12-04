@@ -2,8 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../data/catalog.dart';
 import '../state/app_state.dart';
+import '../state/exercise_library.dart';
 import '../theme/peach_theme.dart';
 import '../widgets/animations.dart';
 import '../widgets/common.dart';
@@ -208,7 +208,7 @@ class _ExerciseBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final entry = s.active!.entries[index];
-    final ex = exerciseById[entry.exerciseId]!;
+    final ex = context.watch<ExerciseLibrary>().get(entry.exerciseId);
     final last = s.lastKg(ex.id);
     return PeachCard(
       padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),

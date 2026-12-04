@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../data/catalog.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
+import '../state/exercise_library.dart';
 import '../theme/peach_theme.dart';
 import '../widgets/animations.dart';
 import '../widgets/common.dart';
@@ -114,7 +114,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
                             Padding(
                               padding: const EdgeInsets.only(top: 4),
                               child: Text(
-                                '${exerciseById[r.exerciseId]!.name} : ${formatKg(r.kg)} kg (avant ${formatKg(r.previous)} kg)',
+                                '${context.read<ExerciseLibrary>().get(r.exerciseId).name} : ${formatKg(r.kg)} kg (avant ${formatKg(r.previous)} kg)',
                                 style: const TextStyle(fontWeight: FontWeight.w700),
                               ),
                             ),

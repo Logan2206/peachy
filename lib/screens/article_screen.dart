@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../data/catalog.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
+import '../state/exercise_library.dart';
 import '../theme/peach_theme.dart';
 import '../widgets/common.dart';
 import 'exercise_detail_screen.dart';
@@ -44,7 +45,10 @@ class ArticleScreen extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(exerciseById[id]!.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                    child: Text(
+                      context.watch<ExerciseLibrary>().get(id).name,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
                   ),
                   const Icon(Icons.chevron_right_rounded, color: Peach.muted),
                 ],

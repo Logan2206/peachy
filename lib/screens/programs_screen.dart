@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../data/catalog.dart';
 import '../state/app_state.dart';
+import '../state/exercise_library.dart';
 import '../theme/peach_theme.dart';
 import '../widgets/animations.dart';
 import '../widgets/common.dart';
@@ -83,7 +84,7 @@ class ProgramsScreen extends StatelessWidget {
                         Text(p.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                         const SizedBox(height: 2),
                         Text(
-                          p.exercises.map((e) => exerciseById[e.exerciseId]!.name).join(', '),
+                          p.exercises.map((e) => context.watch<ExerciseLibrary>().get(e.exerciseId).name).join(', '),
                           style: const TextStyle(color: Peach.muted, fontSize: 13),
                         ),
                         if (p.id == next.id) ...[

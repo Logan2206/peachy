@@ -9,6 +9,7 @@ import '../data/catalog.dart';
 import '../data/models.dart';
 import '../services/health_service.dart';
 import '../services/notification_service.dart';
+import 'exercise_library.dart';
 
 /// Une séance en cours (pas encore enregistrée).
 class ActiveWorkout {
@@ -54,6 +55,7 @@ class Badge {
 class AppState extends ChangeNotifier {
   AppState({
     required SharedPreferences prefs,
+    required this.library,
     HealthService? health,
     NotificationService? notifications,
     DateTime Function()? clock,
@@ -71,6 +73,7 @@ class AppState extends ChangeNotifier {
   static const _kFavs = 'favorites';
 
   final SharedPreferences _prefs;
+  final ExerciseLibrary library;
   final HealthService health;
   final NotificationService notifications;
   final DateTime Function() _clock;
@@ -186,11 +189,12 @@ class AppState extends ChangeNotifier {
       start: now,
       entries: [
         for (final pe in p.exercises)
-          ExerciseEntry(
-            exerciseId: pe.exerciseId,
-            target: pe.target,
-            sets: List.generate(pe.sets, (_) => SetEntry(kg: lastKg(pe.exerciseId) ?? 0, reps: pe.reps)),
-          ),
+          if (library.find(pe.exerciseId) != null)
+            ExerciseEntry(
+              exerciseId: pe.exerciseId,
+              target: pe.target,
+              sets: List.generate(pe.sets, (_) => SetEntry(kg: lastKg(pe.exerciseId) ?? 0, reps: pe.reps)),
+            ),
       ],
     );
     _saveActive();
@@ -234,7 +238,7 @@ class AppState extends ChangeNotifier {
     final s = e.sets[set];
     s.done = !s.done;
     if (s.done) {
-      final ex = exerciseById[e.exerciseId]!;
+      final ex = library.get(e.exerciseId);
       final next = _nextSetLabel(entry, set);
       startRest(profile.restSeconds, exerciseName: ex.name, next: next);
     }
@@ -249,7 +253,7 @@ class AppState extends ChangeNotifier {
       for (var j = i == entry ? set + 1 : 0; j < sets.length; j++) {
         if (!sets[j].done) {
           final s = sets[j];
-          final name = exerciseById[w.entries[i].exerciseId]!.name;
+          final name = library.get(w.entries[i].exerciseId).name;
           return '$name · ${formatKg(s.kg)} kg × ${s.reps}';
         }
       }
@@ -474,14 +478,18 @@ class AppState extends ChangeNotifier {
 
   List<PersonalRecord> personalRecords() {
     final out = <PersonalRecord>[];
-    for (final ex in exercises) {
-      final h = history(ex.id);
+    final ids = {
+      for (final l in logs)
+        for (final e in l.entries) e.exerciseId,
+    };
+    for (final id in ids) {
+      final h = history(id);
       if (h.isEmpty) continue;
       var best = h.first;
       for (final x in h) {
         if (x.kg >= best.kg) best = x;
       }
-      out.add(PersonalRecord(ex.id, best.kg, best.date));
+      out.add(PersonalRecord(id, best.kg, best.date));
     }
     out.sort((a, b) => b.kg.compareTo(a.kg));
     return out;
@@ -548,7 +556,7 @@ class AppState extends ChangeNotifier {
 
   List<Badge> badges() {
     final n = logs.length;
-    final hasHundred = exercises.any((e) => (bestKg(e.id) ?? 0) >= 100);
+    final hasHundred = logs.any((l) => l.entries.any((e) => e.bestKg >= 100));
     final tonnes = totalVolume / 1000;
     final streak = weekStreak;
     final programDone = logs.where((l) => l.programId != null).length;

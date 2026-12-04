@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peachy/data/catalog.dart';
 import 'package:peachy/data/models.dart';
 import 'package:peachy/state/app_state.dart';
+import 'package:peachy/state/exercise_library.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes.dart';
@@ -12,7 +15,13 @@ void main() {
   late FakeNotifications notifs;
   var now = DateTime(2026, 12, 2, 18); // mercredi
 
-  AppState make() => AppState(prefs: prefs, health: health, notifications: notifs, clock: () => now);
+  AppState make() => AppState(
+    prefs: prefs,
+    library: ExerciseLibrary(prefs: prefs, contentDir: Directory.systemTemp),
+    health: health,
+    notifications: notifs,
+    clock: () => now,
+  );
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});

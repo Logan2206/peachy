@@ -34,6 +34,17 @@ Watch Fit 4 → Huawei Health → Health Sync → Health Connect → Peachy
 
 L'écran **Profil › Huawei Watch Fit 4** guide la configuration en 4 étapes.
 
+## Ma base d'exercices (contenu personnel)
+
+La base d'exercices et les vidéos personnelles ne sont **jamais** dans ce dépôt ni dans l'APK.
+Elles sont importées sur le téléphone depuis **Profil › Ma base d'exercices** :
+
+- un `.zip` contenant `exercises.json` et les vidéos `<id>.mp4`, ou
+- une copie par câble USB dans `Android/data/fr.peachy.app/files/peachy_content/`, puis « Rechercher ».
+
+Le format attendu est décrit dans `lib/data/pack_import.dart`. On peut aussi créer, modifier,
+dupliquer, supprimer et restaurer des exercices dans l'appli (stockés sur le téléphone).
+
 ## Base de connaissance
 
 Les textes `[entre crochets]` sont des emplacements à remplir :

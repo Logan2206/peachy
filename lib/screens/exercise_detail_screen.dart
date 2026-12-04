@@ -2,29 +2,49 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../data/catalog.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
+import '../state/exercise_library.dart';
 import '../theme/peach_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/exercise_thumb.dart';
+import '../widgets/exercise_video.dart';
 import '../widgets/peach_icons.dart';
+import 'exercise_editor_screen.dart';
 import 'workout_screen.dart';
 
-/// Fiche exercice : vidéo, zone ciblée, étapes, conseils, erreurs, stats.
+/// Fiche exercice : vidéo, zone ciblée, description, étapes, conseils, erreurs, stats.
 class ExerciseDetailScreen extends StatelessWidget {
   const ExerciseDetailScreen({super.key, required this.exerciseId});
   final String exerciseId;
 
+  static Future<void> open(BuildContext context, String id) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExerciseDetailScreen(exerciseId: id)));
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final ex = exerciseById[exerciseId]!;
+    final lib = context.watch<ExerciseLibrary>();
+    final ex = lib.get(exerciseId);
     final h = s.history(ex.id);
     final inWorkout = s.isInWorkout(ex.id);
     final last8 = h.length > 8 ? h.sublist(h.length - 8) : h;
+    final alternatives = [for (final id in ex.alternatives) ?lib.find(id)];
 
     return PeachPage(
       title: ex.name,
+      actions: [
+        PopupMenuButton<String>(
+          tooltip: 'Options',
+          onSelected: (v) => _menu(context, v, ex, lib),
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: 'edit', child: Text('Modifier')),
+            const PopupMenuItem(value: 'copy', child: Text('Dupliquer')),
+            if (lib.isEdited(ex.id)) const PopupMenuItem(value: 'reset', child: Text('Annuler mes modifications')),
+            const PopupMenuItem(value: 'delete', child: Text('Supprimer')),
+          ],
+        ),
+      ],
       bottom: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
@@ -39,37 +59,61 @@ class ExerciseDetailScreen extends StatelessWidget {
         ),
       ),
       children: [
-        MediaPlaceholder(label: ex.videoUrl == null ? '[Vidéo de démonstration]' : 'Lire la vidéo'),
-        Wrap(spacing: 8, runSpacing: 8, children: [_Tag(ex.muscle), _Tag(ex.equipment), _Tag(ex.level.label)]),
-        PeachCard(
-          child: Row(
-            children: [
-              PeachIcon(
-                PeachSvg.bootyMap(
-                  main: ex.group == MuscleGroup.grand ? Peach.pink : Peach.peachLight,
-                  side: ex.group == MuscleGroup.moyen ? Peach.pink : Colors.transparent,
-                  legs: ex.group == MuscleGroup.ischios || ex.group == MuscleGroup.quadri ? Peach.pinkSoft : Peach.sand,
-                ),
-                size: 96,
-                semanticLabel: 'Zone ciblée : ${ex.muscle}',
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Zone ciblée', style: PeachText.label(size: 12, color: const Color(0xFFA3304F))),
-                    Text(ex.muscle, style: PeachText.display(size: 20)),
-                    if (ex.group.label != ex.muscle) ...[
-                      const SizedBox(height: 4),
-                      Text('Muscle principal : ${ex.group.label}', style: const TextStyle(color: Peach.muted)),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
+        ExerciseVideo(file: lib.videoFile(ex)),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _Tag(ex.category.label),
+            if (ex.equipment.isNotEmpty) _Tag(ex.equipment),
+            if (ex.level != null) _Tag(ex.level!.label),
+            if (ex.source == ExerciseSource.custom) const _Tag('Mon exercice'),
+            if (lib.isEdited(ex.id)) const _Tag('Modifié'),
+          ],
         ),
+        if (ex.group != null)
+          PeachCard(
+            child: Row(
+              children: [
+                PeachIcon(
+                  PeachSvg.bootyMap(
+                    main: ex.group == MuscleGroup.grand ? Peach.pink : Peach.peachLight,
+                    side: ex.group == MuscleGroup.moyen ? Peach.pink : Colors.transparent,
+                    legs: ex.group == MuscleGroup.ischios || ex.group == MuscleGroup.quadri
+                        ? Peach.pinkSoft
+                        : Peach.sand,
+                  ),
+                  size: 96,
+                  semanticLabel: 'Zone ciblée : ${ex.group!.label}',
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Zone ciblée', style: PeachText.label(size: 12, color: const Color(0xFFA3304F))),
+                      Text(ex.group!.label, style: PeachText.display(size: 20)),
+                      if (ex.muscle.isNotEmpty && ex.muscle != ex.group!.label) ...[
+                        const SizedBox(height: 4),
+                        Text(ex.muscle, style: const TextStyle(color: Peach.muted)),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (ex.description != null && ex.description!.isNotEmpty)
+          PeachCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SectionTitle('En bref'),
+                const SizedBox(height: 8),
+                Text(ex.description!, style: const TextStyle(height: 1.45)),
+              ],
+            ),
+          ),
         PeachCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,11 +140,66 @@ class ExerciseDetailScreen extends StatelessWidget {
             ],
           ),
         ),
-        _ListCard(title: 'Comment faire', items: ex.steps, numbered: true),
-        _ListCard(title: 'Conseils de pro', items: ex.tips, icon: Icons.favorite_rounded, color: Peach.pink),
-        _ListCard(title: 'Erreurs fréquentes', items: ex.errors, icon: Icons.close_rounded, color: Peach.brick),
+        if (ex.steps.isNotEmpty) _ListCard(title: 'Comment faire', items: ex.steps, numbered: true),
+        if (ex.tips.isNotEmpty)
+          _ListCard(title: 'Conseils de pro', items: ex.tips, icon: Icons.favorite_rounded, color: Peach.pink),
+        if (ex.errors.isNotEmpty)
+          _ListCard(title: 'Attention', items: ex.errors, icon: Icons.priority_high_rounded, color: Peach.brick),
+        if (alternatives.isNotEmpty) ...[
+          const SectionTitle('Alternatives'),
+          for (final (i, a) in alternatives.indexed)
+            PeachCard(
+              padding: const EdgeInsets.all(10),
+              onTap: () =>
+                  Navigator.of(context)
+                      .pushReplacement(MaterialPageRoute(builder: (_) => ExerciseDetailScreen(exerciseId: a.id))),
+              child: Row(
+                children: [
+                  ExerciseThumb(exercise: a, size: 44, index: i),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, color: Peach.muted),
+                ],
+              ),
+            ),
+        ],
       ],
     );
+  }
+
+  Future<void> _menu(BuildContext context, String v, Exercise ex, ExerciseLibrary lib) async {
+    switch (v) {
+      case 'edit':
+        await ExerciseEditorScreen.open(context, exercise: ex);
+      case 'copy':
+        await ExerciseEditorScreen.open(
+          context,
+          exercise: ex.copyWith(id: lib.newId(), name: '${ex.name} (copie)', source: ExerciseSource.custom),
+          isNew: true,
+        );
+      case 'reset':
+        await lib.resetEdits(ex.id);
+      case 'delete':
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: Text('Supprimer « ${ex.name} » ?'),
+            content: const Text(
+              'Il disparaît de la bibliothèque. Tes séances passées le gardent, et tu peux le restaurer depuis Profil › Ma base d’exercices.',
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
+              TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Supprimer')),
+            ],
+          ),
+        );
+        if (ok == true) {
+          await lib.delete(ex.id);
+          if (context.mounted) Navigator.of(context).pop();
+        }
+    }
   }
 }
 

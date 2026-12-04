@@ -2,8 +2,8 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../data/catalog.dart';
 import '../state/app_state.dart';
+import '../state/exercise_library.dart';
 import '../theme/peach_theme.dart';
 import '../widgets/animations.dart';
 import '../widgets/common.dart';
@@ -112,7 +112,7 @@ class RewardsScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                exerciseById[r.exerciseId]!.name,
+                                context.watch<ExerciseLibrary>().get(r.exerciseId).name,
                                 style: const TextStyle(fontWeight: FontWeight.w800),
                               ),
                               Text(DateFormat('d MMM yyyy', 'fr_FR').format(r.date), style: PeachText.label(size: 12)),

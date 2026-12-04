@@ -1,15 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../data/catalog.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
+import '../state/exercise_library.dart';
 import '../theme/peach_theme.dart';
-import '../widgets/animations.dart';
 import '../widgets/common.dart';
-import '../widgets/peach_icons.dart';
+import '../widgets/exercise_thumb.dart';
 import 'exercise_detail_screen.dart';
+import 'exercise_editor_screen.dart';
 import 'library_screen.dart';
+
+/// Filtre « Mes exercices » : créés ou modifiés à la main.
+const _mine = 'mine';
 
 /// Bibliothèque d'exercices. En [pickMode], toucher un exercice l'ajoute à la séance.
 class ExercisesScreen extends StatefulWidget {
@@ -21,122 +24,173 @@ class ExercisesScreen extends StatefulWidget {
 }
 
 class _ExercisesScreenState extends State<ExercisesScreen> {
-  MuscleGroup? _filter;
+  Object? _filter; // null = tous, ExerciseCategory, MuscleGroup ou _mine
   String _query = '';
 
-  static const _thumbs = [Peach.blush, Peach.sand, Color(0xFFFCE0F0)];
+  static String fold(String s) {
+    const from = 'àâäéèêëîïôöùûüç';
+    const to = 'aaaeeeeiioouuuc';
+    final b = StringBuffer();
+    for (final ch in s.toLowerCase().split('')) {
+      final i = from.indexOf(ch);
+      b.write(i >= 0 ? to[i] : ch);
+    }
+    return b.toString();
+  }
+
+  bool _matches(Exercise e, ExerciseLibrary lib) {
+    final f = _filter;
+    if (f is ExerciseCategory && e.category != f) return false;
+    if (f is MuscleGroup && e.group != f) return false;
+    if (f == _mine && e.source != ExerciseSource.custom && !lib.isEdited(e.id)) return false;
+    if (_query.isEmpty) return true;
+    final q = fold(_query);
+    return fold(e.name).contains(q) || fold(e.equipment).contains(q) || fold(e.muscle).contains(q);
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final list = exercises
-        .where((e) => _filter == null || e.group == _filter)
-        .where((e) => _query.isEmpty || e.name.toLowerCase().contains(_query.toLowerCase()))
-        .toList();
+    final lib = context.watch<ExerciseLibrary>();
+    final list = lib.all.where((e) => _matches(e, lib)).toList();
+    // Le bas du corps d'abord : c'est une appli booty.
+    final order = ExerciseCategory.values;
+    list.sort((a, b) => order.indexOf(a.category).compareTo(order.indexOf(b.category)));
 
-    final content = ListView(
-      padding: EdgeInsets.fromLTRB(20, widget.pickMode ? 4 : 20, 20, 28),
-      children: [
-        if (!widget.pickMode) ...[
-          Text('Exercices', style: PeachText.display(size: 30)),
-          const SizedBox(height: 4),
-          Text('Tout pour une pêche au top', style: PeachText.label(size: 15, color: Peach.brick)),
-          const SizedBox(height: 16),
-        ],
-        TextField(
-          onChanged: (v) => setState(() => _query = v),
-          decoration: const InputDecoration(
-            hintText: 'Rechercher un exercice',
-            prefixIcon: Icon(Icons.search_rounded, color: Peach.muted),
-          ),
+    final header = <Widget>[
+      if (!widget.pickMode) ...[
+        Row(
+          children: [
+            Expanded(child: Text('Exercices', style: PeachText.display(size: 30))),
+            IconButton.filled(
+              tooltip: 'Créer un exercice',
+              onPressed: () => ExerciseEditorScreen.open(context),
+              icon: const Icon(Icons.add_rounded),
+              style: IconButton.styleFrom(backgroundColor: Peach.accent, foregroundColor: Peach.ink),
+            ),
+          ],
         ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 42,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              PeachChip(label: 'Tous', selected: _filter == null, onTap: () => setState(() => _filter = null)),
-              for (final g in MuscleGroup.values) ...[
+        const SizedBox(height: 4),
+        Text(
+          lib.hasPack ? '${lib.all.length} exercices pour une pêche au top' : 'Tout pour une pêche au top',
+          style: PeachText.label(size: 15, color: Peach.brick),
+        ),
+        const SizedBox(height: 16),
+      ],
+      TextField(
+        onChanged: (v) => setState(() => _query = v),
+        decoration: const InputDecoration(
+          hintText: 'Rechercher (nom, matériel, muscle)',
+          prefixIcon: Icon(Icons.search_rounded, color: Peach.muted),
+        ),
+      ),
+      const SizedBox(height: 12),
+      SizedBox(
+        height: 42,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            PeachChip(label: 'Tous', selected: _filter == null, onTap: () => setState(() => _filter = null)),
+            for (final g in MuscleGroup.values) ...[
+              const SizedBox(width: 8),
+              PeachChip(label: g.label, selected: _filter == g, onTap: () => setState(() => _filter = g)),
+            ],
+            for (final c in ExerciseCategory.values)
+              if (c != ExerciseCategory.fessiers && lib.all.any((e) => e.category == c)) ...[
                 const SizedBox(width: 8),
-                PeachChip(label: g.label, selected: _filter == g, onTap: () => setState(() => _filter = g)),
+                PeachChip(label: c.label, selected: _filter == c, onTap: () => setState(() => _filter = c)),
               ],
+            const SizedBox(width: 8),
+            PeachChip(
+              label: '♥ Mes exercices',
+              selected: _filter == _mine,
+              onTap: () => setState(() => _filter = _mine),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      if (!widget.pickMode) ...[
+        PeachCard(
+          color: Peach.leafSoft,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LibraryScreen())),
+          child: const Row(
+            children: [
+              Icon(Icons.play_circle_rounded, color: Peach.leafDark, size: 30),
+              SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Conseils, vidéos & recettes',
+                  style: TextStyle(fontWeight: FontWeight.w800, color: Peach.leafDark),
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: Peach.leafDark),
             ],
           ),
         ),
         const SizedBox(height: 12),
-        if (!widget.pickMode) ...[
-          PeachCard(
-            color: Peach.leafSoft,
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LibraryScreen())),
-            child: const Row(
+      ],
+      Text('${list.length} exercice${list.length > 1 ? 's' : ''}', style: PeachText.label()),
+      const SizedBox(height: 8),
+      if (list.isEmpty)
+        EmptyHint(
+          _filter == _mine
+              ? 'Tu n’as pas encore créé ou modifié d’exercice. Touche + pour en créer un.'
+              : 'Aucun exercice trouvé. Tu peux le créer avec le bouton +.',
+        ),
+    ];
+
+    final content = ListView.builder(
+      padding: EdgeInsets.fromLTRB(20, widget.pickMode ? 4 : 20, 20, 28),
+      itemCount: header.length + list.length,
+      itemBuilder: (context, i) {
+        if (i < header.length) return header[i];
+        final idx = i - header.length;
+        final e = list[idx];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: PeachCard(
+            padding: const EdgeInsets.all(12),
+            onTap: () {
+              if (widget.pickMode) {
+                s.addExerciseToWorkout(e.id);
+                Navigator.of(context).pop();
+              } else {
+                ExerciseDetailScreen.open(context, e.id);
+              }
+            },
+            child: Row(
               children: [
-                Icon(Icons.play_circle_rounded, color: Peach.leafDark, size: 30),
-                SizedBox(width: 12),
+                ExerciseThumb(exercise: e, index: idx),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    'Conseils, vidéos & recettes',
-                    style: TextStyle(fontWeight: FontWeight.w800, color: Peach.leafDark),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(e.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      Text(
+                        [e.muscle, e.equipment].where((x) => x.isNotEmpty).join(' · '),
+                        style: const TextStyle(color: Peach.muted, fontSize: 13),
+                      ),
+                    ],
                   ),
                 ),
-                Icon(Icons.chevron_right_rounded, color: Peach.leafDark),
+                if (lib.videoFile(e) != null)
+                  const Padding(
+                    padding: EdgeInsets.only(right: 4),
+                    child: Icon(Icons.play_circle_outline_rounded, color: Peach.pink, size: 20),
+                  ),
+                Icon(
+                  widget.pickMode
+                      ? (s.isInWorkout(e.id) ? Icons.check_circle_rounded : Icons.add_circle_rounded)
+                      : Icons.chevron_right_rounded,
+                  color: widget.pickMode ? Peach.accent : Peach.muted,
+                ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-        ],
-        Text('${list.length} exercice${list.length > 1 ? 's' : ''}', style: PeachText.label()),
-        const SizedBox(height: 8),
-        for (final (i, e) in list.indexed) ...[
-          FadeSlideIn(
-            delay: Duration(milliseconds: 40 * i),
-            child: PeachCard(
-              padding: const EdgeInsets.all(12),
-              onTap: () {
-                if (widget.pickMode) {
-                  s.addExerciseToWorkout(e.id);
-                  Navigator.of(context).pop();
-                } else {
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExerciseDetailScreen(exerciseId: e.id)));
-                }
-              },
-              child: Row(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(color: _thumbs[i % 3], borderRadius: BorderRadius.circular(14)),
-                    alignment: Alignment.center,
-                    child: PeachIcon(
-                      PeachSvg.booty(
-                        e.group == MuscleGroup.quadri || e.group == MuscleGroup.ischios ? Peach.apricot : Peach.peach,
-                      ),
-                      size: 38,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(e.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                        Text('${e.muscle} · ${e.equipment}', style: const TextStyle(color: Peach.muted, fontSize: 13)),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    widget.pickMode
-                        ? (s.isInWorkout(e.id) ? Icons.check_circle_rounded : Icons.add_circle_rounded)
-                        : Icons.chevron_right_rounded,
-                    color: widget.pickMode ? Peach.accent : Peach.muted,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
-      ],
+        );
+      },
     );
 
     if (!widget.pickMode) return content;
@@ -147,6 +201,17 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
           title: Text('Ajouter un exercice', style: PeachText.display(size: 20)),
+          actions: [
+            IconButton(
+              tooltip: 'Créer un exercice',
+              onPressed: () async {
+                final id = await ExerciseEditorScreen.open(context);
+                if (id != null) s.addExerciseToWorkout(id);
+                if (id != null && context.mounted) Navigator.of(context).pop();
+              },
+              icon: const Icon(Icons.add_rounded),
+            ),
+          ],
         ),
         body: content,
       ),

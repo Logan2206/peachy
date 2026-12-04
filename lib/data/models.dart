@@ -29,32 +29,135 @@ enum Mood {
   final String label;
 }
 
+enum ExerciseCategory {
+  fessiers('Fessiers'),
+  jambes('Jambes'),
+  abdos('Abdos'),
+  dos('Dos'),
+  pectoraux('Pectoraux'),
+  epaules('Épaules'),
+  biceps('Biceps'),
+  triceps('Triceps'),
+  avantBras('Avant-bras'),
+  poidsDuCorps('Poids du corps'),
+  cardio('Cardio'),
+  etirements('Étirements');
+
+  const ExerciseCategory(this.label);
+  final String label;
+}
+
+enum ExerciseSource { builtin, imported, custom }
+
 class Exercise {
   const Exercise({
     required this.id,
     required this.name,
     required this.muscle,
-    required this.group,
     required this.equipment,
-    required this.level,
     required this.steps,
-    required this.tips,
-    required this.errors,
-    this.videoUrl,
+    this.category = ExerciseCategory.fessiers,
+    this.group,
+    this.level,
+    this.tips = const [],
+    this.errors = const [],
+    this.description,
+    this.videoPath,
+    this.alternatives = const [],
+    this.source = ExerciseSource.builtin,
   });
 
   final String id;
   final String name;
   final String muscle;
-  final MuscleGroup group;
+  final ExerciseCategory category;
+
+  /// Zone sur le schéma booty (fessiers et jambes seulement).
+  final MuscleGroup? group;
   final String equipment;
-  final Level level;
+  final Level? level;
+  final String? description;
   final List<String> steps;
   final List<String> tips;
   final List<String> errors;
 
-  /// Vidéo de démonstration : à remplir avec la base de connaissance.
-  final String? videoUrl;
+  /// Vidéo locale : chemin absolu, ou nom de fichier dans le dossier de contenu.
+  final String? videoPath;
+  final List<String> alternatives;
+  final ExerciseSource source;
+
+  Exercise copyWith({
+    String? id,
+    String? name,
+    String? muscle,
+    ExerciseCategory? category,
+    MuscleGroup? group,
+    bool clearGroup = false,
+    String? equipment,
+    Level? level,
+    bool clearLevel = false,
+    String? description,
+    List<String>? steps,
+    List<String>? tips,
+    List<String>? errors,
+    String? videoPath,
+    bool clearVideo = false,
+    List<String>? alternatives,
+    ExerciseSource? source,
+  }) => Exercise(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    muscle: muscle ?? this.muscle,
+    category: category ?? this.category,
+    group: clearGroup ? null : group ?? this.group,
+    equipment: equipment ?? this.equipment,
+    level: clearLevel ? null : level ?? this.level,
+    description: description ?? this.description,
+    steps: steps ?? this.steps,
+    tips: tips ?? this.tips,
+    errors: errors ?? this.errors,
+    videoPath: clearVideo ? null : videoPath ?? this.videoPath,
+    alternatives: alternatives ?? this.alternatives,
+    source: source ?? this.source,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'muscle': muscle,
+    'category': category.name,
+    'group': group?.name,
+    'equipment': equipment,
+    'level': level?.name,
+    'description': description,
+    'steps': steps,
+    'tips': tips,
+    'errors': errors,
+    'videoPath': videoPath,
+    'alternatives': alternatives,
+    'source': source.name,
+  };
+
+  factory Exercise.fromJson(Map<String, dynamic> j) => Exercise(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    muscle: j['muscle'] as String? ?? '',
+    category: ExerciseCategory.values.asNameMap()[j['category']] ?? ExerciseCategory.fessiers,
+    group: MuscleGroup.values.asNameMap()[j['group']],
+    equipment: j['equipment'] as String? ?? '',
+    level: Level.values.asNameMap()[j['level']],
+    description: j['description'] as String?,
+    steps: [...?(j['steps'] as List?)?.cast<String>()],
+    tips: [...?(j['tips'] as List?)?.cast<String>()],
+    errors: [...?(j['errors'] as List?)?.cast<String>()],
+    videoPath: j['videoPath'] as String?,
+    alternatives: [...?(j['alternatives'] as List?)?.cast<String>()],
+    source: ExerciseSource.values.asNameMap()[j['source']] ?? ExerciseSource.custom,
+  );
+
+  /// Exercice supprimé mais encore présent dans l'historique.
+  factory Exercise.missing(String id) =>
+      Exercise(id: id, name: 'Exercice supprimé', muscle: '', equipment: '', steps: const []);
 }
 
 class PlannedExercise {

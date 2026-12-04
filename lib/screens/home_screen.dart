@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../data/catalog.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
+import '../state/exercise_library.dart';
 import '../theme/peach_theme.dart';
 import '../widgets/animations.dart';
 import '../widgets/common.dart';
@@ -246,7 +247,7 @@ class _TodayCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          exerciseById[pe.exerciseId]!.name,
+                          context.watch<ExerciseLibrary>().get(pe.exerciseId).name,
                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                         ),
                       ),

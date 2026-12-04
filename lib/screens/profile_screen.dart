@@ -7,6 +7,7 @@ import '../theme/peach_theme.dart';
 import '../widgets/animations.dart';
 import '../widgets/common.dart';
 import '../widgets/peach_icons.dart';
+import 'content_screen.dart';
 import 'watch_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -74,6 +75,34 @@ class ProfileScreen extends StatelessWidget {
                     Text(
                       p.watchLinked ? 'Connectée via Health Connect' : 'Non connectée · configurer',
                       style: PeachText.label(),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: Peach.muted),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        PeachCard(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContentScreen())),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(color: Peach.peachPale, borderRadius: BorderRadius.circular(16)),
+                child: const Icon(Icons.video_library_rounded, color: Peach.brick),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Ma base d’exercices', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                    Text(
+                      'Importer, créer, restaurer',
+                      style: TextStyle(color: Peach.muted, fontWeight: FontWeight.w700),
                     ),
                   ],
                 ),

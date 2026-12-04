@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'screens/home_shell.dart';
 import 'screens/welcome_screen.dart';
 import 'state/app_state.dart';
+import 'state/exercise_library.dart';
 import 'theme/peach_theme.dart';
 
 Future<void> main() async {
@@ -18,7 +19,9 @@ Future<void> main() async {
     const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.dark),
   );
   final prefs = await SharedPreferences.getInstance();
-  final state = AppState(prefs: prefs);
+  final library = ExerciseLibrary(prefs: prefs);
+  final state = AppState(prefs: prefs, library: library);
+  library.loadPack();
   state.notifications.init().then((_) => state.rescheduleReminders()).catchError((_) {});
   runApp(PeachyApp(state: state));
 }
@@ -28,8 +31,11 @@ class PeachyApp extends StatelessWidget {
   final AppState state;
 
   @override
-  Widget build(BuildContext context) => ChangeNotifierProvider.value(
-    value: state,
+  Widget build(BuildContext context) => MultiProvider(
+    providers: [
+      ChangeNotifierProvider.value(value: state),
+      ChangeNotifierProvider.value(value: state.library),
+    ],
     child: MaterialApp(
       title: 'Peachy',
       debugShowCheckedModeBanner: false,

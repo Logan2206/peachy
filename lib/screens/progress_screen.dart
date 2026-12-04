@@ -3,9 +3,9 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../data/catalog.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
+import '../state/exercise_library.dart';
 import '../theme/peach_theme.dart';
 import '../widgets/common.dart';
 import 'rewards_screen.dart';
@@ -81,6 +81,12 @@ class _ProgressScreenState extends State<ProgressScreen> {
   }
 
   List<Widget> _charges(AppState s) {
+    final trained = <String>{
+      for (final l in s.logs.reversed)
+        for (final e in l.entries)
+          if (e.bestKg > 0) e.exerciseId,
+    }.toList();
+    if (trained.isNotEmpty && !trained.contains(_chartEx)) _chartEx = trained.first;
     final h = s.history(_chartEx);
     final last8 = h.length > 8 ? h.sublist(h.length - 8) : h;
     final best = s.bestKg(_chartEx);
@@ -100,8 +106,12 @@ class _ProgressScreenState extends State<ProgressScreen> {
         child: ListView(
           scrollDirection: Axis.horizontal,
           children: [
-            for (final e in exercises) ...[
-              PeachChip(label: e.name, selected: _chartEx == e.id, onTap: () => setState(() => _chartEx = e.id)),
+            for (final id in trained) ...[
+              PeachChip(
+                label: context.watch<ExerciseLibrary>().get(id).name,
+                selected: _chartEx == id,
+                onTap: () => setState(() => _chartEx = id),
+              ),
               const SizedBox(width: 8),
             ],
           ],
@@ -260,7 +270,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
             Text(DateFormat('EEEE d MMMM · HH:mm', 'fr_FR').format(l.start), style: PeachText.label()),
             const SizedBox(height: 14),
             for (final e in l.entries) ...[
-              Text(exerciseById[e.exerciseId]!.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+              Text(
+                context.read<ExerciseLibrary>().get(e.exerciseId).name,
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
               Text(
                 e.sets.map((x) => '${formatKg(x.kg)} kg × ${x.reps}').join('  ·  '),
                 style: const TextStyle(color: Peach.muted),

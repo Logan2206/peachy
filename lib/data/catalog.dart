@@ -2,12 +2,13 @@ import 'models.dart';
 
 /// Catalogue d'exercices de base. Les vidéos et images viendront de la
 /// base de connaissance (champ [Exercise.videoUrl]).
-const exercises = <Exercise>[
+const builtinExercises = <Exercise>[
   Exercise(
     id: 'hipthrust',
     name: 'Hip thrust à la barre',
     muscle: 'Grand fessier',
     group: MuscleGroup.grand,
+    category: ExerciseCategory.fessiers,
     equipment: 'Barre + banc',
     level: Level.inter,
     steps: [
@@ -27,6 +28,7 @@ const exercises = <Exercise>[
     name: 'Squat bulgare',
     muscle: 'Grand fessier',
     group: MuscleGroup.grand,
+    category: ExerciseCategory.fessiers,
     equipment: 'Haltères + banc',
     level: Level.inter,
     steps: [
@@ -43,6 +45,7 @@ const exercises = <Exercise>[
     name: 'Soulevé de terre roumain',
     muscle: 'Ischios & fessiers',
     group: MuscleGroup.ischios,
+    category: ExerciseCategory.fessiers,
     equipment: 'Barre',
     level: Level.inter,
     steps: [
@@ -59,6 +62,7 @@ const exercises = <Exercise>[
     name: 'Abduction à la machine',
     muscle: 'Moyen fessier',
     group: MuscleGroup.moyen,
+    category: ExerciseCategory.fessiers,
     equipment: 'Machine',
     level: Level.debut,
     steps: [
@@ -75,6 +79,7 @@ const exercises = <Exercise>[
     name: 'Kickback à la poulie',
     muscle: 'Grand fessier',
     group: MuscleGroup.grand,
+    category: ExerciseCategory.fessiers,
     equipment: 'Poulie + sangle',
     level: Level.debut,
     steps: [
@@ -91,6 +96,7 @@ const exercises = <Exercise>[
     name: 'Fentes marchées',
     muscle: 'Quadriceps & fessiers',
     group: MuscleGroup.quadri,
+    category: ExerciseCategory.jambes,
     equipment: 'Haltères',
     level: Level.debut,
     steps: [
@@ -106,6 +112,7 @@ const exercises = <Exercise>[
     name: 'Step-up sur box',
     muscle: 'Quadriceps & fessiers',
     group: MuscleGroup.quadri,
+    category: ExerciseCategory.jambes,
     equipment: 'Haltères + box',
     level: Level.inter,
     steps: [
@@ -121,6 +128,7 @@ const exercises = <Exercise>[
     name: 'Monster walk à l’élastique',
     muscle: 'Moyen fessier',
     group: MuscleGroup.moyen,
+    category: ExerciseCategory.fessiers,
     equipment: 'Élastique',
     level: Level.debut,
     steps: [
@@ -132,8 +140,6 @@ const exercises = <Exercise>[
     errors: ['Laisser les genoux se rapprocher.'],
   ),
 ];
-
-final exerciseById = {for (final e in exercises) e.id: e};
 
 const programs = <ProgramSession>[
   ProgramSession(

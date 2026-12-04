@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:peachy/main.dart';
 import 'package:peachy/state/app_state.dart';
+import 'package:peachy/state/exercise_library.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes.dart';
@@ -10,8 +13,10 @@ import 'fakes.dart';
 Future<AppState> _state([Map<String, Object> prefs = const {}]) async {
   SharedPreferences.setMockInitialValues(prefs);
   await initializeDateFormatting('fr_FR');
+  final p = await SharedPreferences.getInstance();
   return AppState(
-    prefs: await SharedPreferences.getInstance(),
+    prefs: p,
+    library: ExerciseLibrary(prefs: p, contentDir: Directory.systemTemp.createTempSync('peachy')),
     health: FakeHealth(),
     notifications: FakeNotifications(),
   );
