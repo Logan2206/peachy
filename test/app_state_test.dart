@@ -223,6 +223,25 @@ void main() {
     expect(s.restRemaining, 10);
   });
 
+  test('exercices récents et habituels pour l’ajout rapide', () async {
+    final s = make();
+    expect(s.recentExercises(), isEmpty);
+    await doSession(s, program: 'A');
+    now = now.add(const Duration(days: 1));
+    await doSession(s, program: 'A');
+    now = now.add(const Duration(days: 1));
+    s.startFree();
+    s.addExerciseToWorkout('monster');
+    s.updateSet(0, 0, kg: 0, reps: 12);
+    s.toggleSet(0, 0);
+    now = now.add(const Duration(minutes: 30));
+    await s.finishWorkout(mood: Mood.ok);
+    expect(s.recentExercises().first, 'monster');
+    expect(s.frequentExercises(), contains('hipthrust'));
+    expect(s.frequentExercises(), isNot(contains('monster')), reason: 'une seule séance');
+    expect(s.timesDone('hipthrust'), 2);
+  });
+
   test('formatting helpers', () {
     expect(formatKg(12.5), '12,5');
     expect(formatKg(100), '100');

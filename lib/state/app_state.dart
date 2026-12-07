@@ -615,6 +615,36 @@ class AppState extends ChangeNotifier {
     return e.group?.label ?? (e.category == ExerciseCategory.fessiers ? 'Fessiers' : e.category.label);
   }
 
+  // ---------------------------------------------------------------- exercices habituels
+
+  /// Les exercices des dernières séances, du plus récent au plus ancien.
+  List<String> recentExercises({int limit = 6}) {
+    final out = <String>[];
+    for (final l in logs) {
+      for (final e in l.entries) {
+        if (!out.contains(e.exerciseId) && library.find(e.exerciseId) != null) out.add(e.exerciseId);
+        if (out.length >= limit) return out;
+      }
+    }
+    return out;
+  }
+
+  /// Les exercices faits le plus souvent (au moins deux séances).
+  List<String> frequentExercises({int limit = 6}) {
+    final count = <String, int>{};
+    for (final l in logs) {
+      for (final id in {for (final e in l.entries) e.exerciseId}) {
+        count[id] = (count[id] ?? 0) + 1;
+      }
+    }
+    final ids = count.entries.where((e) => e.value >= 2 && library.find(e.key) != null).toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return [for (final e in ids.take(limit)) e.key];
+  }
+
+  /// Nombre de séances où cet exercice a été fait.
+  int timesDone(String exerciseId) => logs.where((l) => l.entries.any((e) => e.exerciseId == exerciseId)).length;
+
   // ---------------------------------------------------------------- récupération
 
   /// Six séries ciblées d'affilée = muscle à fond.

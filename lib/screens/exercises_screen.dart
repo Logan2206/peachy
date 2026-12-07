@@ -176,13 +176,33 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
       ],
     ];
 
+    // Sans recherche ni filtre : les exercices récents et les plus faits en haut.
+    final quick = _query.trim().isEmpty && _filter == null;
+    final recent = quick ? s.recentExercises() : const <String>[];
+    final frequent = quick ? s.frequentExercises().where((id) => !recent.contains(id)).toList() : const <String>[];
+    final rows = <Object>[
+      ...header,
+      if (recent.isNotEmpty) ...['Récemment faits', for (final id in recent) lib.get(id)],
+      if (frequent.isNotEmpty) ...['Tes habituels', for (final id in frequent) lib.get(id)],
+      if (recent.isNotEmpty || frequent.isNotEmpty) 'Tous les exercices',
+      ...list,
+    ];
+
     final content = ListView.builder(
       padding: EdgeInsets.fromLTRB(20, widget.pickMode ? 4 : 20, 20, 28),
-      itemCount: header.length + list.length,
+      itemCount: rows.length,
       itemBuilder: (context, i) {
-        if (i < header.length) return header[i];
-        final idx = i - header.length;
-        final e = list[idx];
+        final row = rows[i];
+        if (row is Widget) return row;
+        if (row is String) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 8),
+            child: Text(row, style: PeachText.overline()),
+          );
+        }
+        final e = row as Exercise;
+        final idx = i;
+        final done = s.timesDone(e.id);
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: PeachCard(
@@ -210,7 +230,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
                     children: [
                       Text(e.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                       Text(
-                        [e.muscle, e.equipment].where((x) => x.isNotEmpty).join(' · '),
+                        [e.muscle, e.equipment, if (done > 0) 'fait $done fois'].where((x) => x.isNotEmpty).join(' · '),
                         style: const TextStyle(color: Peach.muted, fontSize: 13),
                       ),
                     ],
