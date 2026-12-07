@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peachy/data/catalog.dart';
 import 'package:peachy/data/models.dart';
+import 'package:peachy/data/starting_loads.dart';
 import 'package:peachy/state/app_state.dart';
 import 'package:peachy/state/exercise_library.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -240,6 +241,36 @@ void main() {
     expect(s.frequentExercises(), contains('hipthrust'));
     expect(s.frequentExercises(), isNot(contains('monster')), reason: 'une seule séance');
     expect(s.timesDone('hipthrust'), 2);
+  });
+
+  test('charges de départ : machines, « Avant » et coach, sans compter comme une séance', () async {
+    final s = make();
+    await s.addStartingLoads();
+    await s.addStartingLoads();
+    expect(s.baseline, hasLength(1), reason: 'une seule fois');
+    expect(s.logs, isEmpty);
+    expect(s.weekLogs, isEmpty);
+    expect(s.fatigue(), isEmpty);
+    expect(s.library.find('lisa_hip_abduction')!.name, 'Hip Abduction');
+    expect(s.library.remoteVideo(s.library.get('lisa_hip_abduction')), '218.mp4');
+    expect(s.machineSettings['lisa_leg_extension'], contains('15 kg par jambe'));
+    expect(s.frequentExercises(limit: 16), hasLength(StartingLoads.all.length));
+    expect(s.recentExercises(), isEmpty);
+
+    s.startFree();
+    s.addExerciseToWorkout('lisa_hip_abduction');
+    final sets = s.active!.entries.first.sets;
+    expect(sets.first.kg, 75, reason: 'tout validé à 72,5 kg : le coach monte');
+    expect(s.previousSet(0, 0)!.kg, 72.5);
+    s.addExerciseToWorkout('lisa_biceps_curl');
+    expect(s.previousSet(1, 2)!.kg, 13);
+    // Atteindre la charge de départ n'est pas un record.
+    s.updateSet(1, 0, kg: 13, reps: 10);
+    s.toggleSet(1, 0);
+    expect(s.isRecordSet(1, 0), isFalse);
+
+    final reloaded = make();
+    expect(reloaded.hasStartingLoads, isTrue);
   });
 
   test('formatting helpers', () {

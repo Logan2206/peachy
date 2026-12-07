@@ -133,7 +133,10 @@ class ExerciseLibrary extends ChangeNotifier {
   /// Le nom de la vidéo dans le dépôt privé, pour un exercice de la base.
   String? remoteVideo(Exercise e) {
     final v = e.videoPath;
-    if (e.source != ExerciseSource.imported || v == null || v.isEmpty || p.isAbsolute(v) || v.contains('/')) {
+    // Un nom simple (« 246.mp4 ») désigne une vidéo de la base, même pour un
+    // exercice créé à la main ; les vidéos ajoutées par l'utilisatrice sont
+    // dans un sous-dossier ou ont un chemin absolu.
+    if (e.source == ExerciseSource.builtin || v == null || v.isEmpty || p.isAbsolute(v) || v.contains('/')) {
       return null;
     }
     return v;

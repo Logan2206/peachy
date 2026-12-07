@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
+import '../data/starting_loads.dart';
 import '../state/app_state.dart';
 import '../theme/peach_theme.dart';
 import '../widgets/animations.dart';
@@ -83,6 +84,40 @@ class ProfileScreen extends StatelessWidget {
             ],
           ),
         ),
+        if (!s.hasStartingLoads) ...[
+          const SizedBox(height: 16),
+          PeachCard(
+            color: Peach.butter,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Tes charges de départ', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                const SizedBox(height: 4),
+                Text(
+                  'Tes ${StartingLoads.all.length} machines (jambes et fessiers, abdos, dos et bras) avec tes charges '
+                  'du 7 décembre. Le coach et la colonne « Avant » partiront de là.',
+                  style: const TextStyle(color: Peach.muted, height: 1.4),
+                ),
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  onPressed: () async {
+                    await s.addStartingLoads();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Charges ajoutées : retrouve tes machines dans « Tes habituels ».'),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.download_done_rounded),
+                  label: const Text('Ajouter mes charges'),
+                  style: FilledButton.styleFrom(backgroundColor: Peach.accent, foregroundColor: Peach.ink),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         PeachCard(
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContentScreen())),

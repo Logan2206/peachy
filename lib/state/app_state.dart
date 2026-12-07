@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../data/catalog.dart';
 import '../data/models.dart';
 import '../data/muscles.dart';
+import '../data/starting_loads.dart';
 import '../services/health_service.dart';
 import '../services/notification_service.dart';
 import 'coach.dart';
@@ -70,6 +71,7 @@ class AppState extends ChangeNotifier {
 
   static const _kProfile = 'profile';
   static const _kLogs = 'logs';
+  static const _kBaseline = 'baseline_logs';
   static const _kMeasures = 'measures';
   static const _kActive = 'active';
   static const _kFavs = 'favorites';
@@ -85,6 +87,14 @@ class AppState extends ChangeNotifier {
 
   late Profile profile;
   List<WorkoutLog> logs = [];
+
+  /// Charges relevées avant Peachy : elles servent au coach, aux « Avant »,
+  /// aux exercices habituels et aux records, mais ne comptent pas comme des
+  /// séances (série, semaine, trophées, récupération).
+  List<WorkoutLog> baseline = [];
+
+  /// Tout ce qui a été soulevé : les séances puis les charges de départ.
+  List<WorkoutLog> get pastWork => [...logs, ...baseline];
   List<Measurement> measures = [];
   ActiveWorkout? active;
   Set<String> favorites = {};
@@ -104,6 +114,7 @@ class AppState extends ChangeNotifier {
     final p = _prefs.getString(_kProfile);
     profile = p == null ? Profile() : Profile.fromJson(jsonDecode(p) as Map<String, dynamic>);
     logs = (_decodeList(_kLogs)).map(WorkoutLog.fromJson).toList()..sort((a, b) => b.start.compareTo(a.start));
+    baseline = (_decodeList(_kBaseline)).map(WorkoutLog.fromJson).toList();
     measures = (_decodeList(_kMeasures)).map(Measurement.fromJson).toList()..sort((a, b) => a.date.compareTo(b.date));
     final a = _prefs.getString(_kActive);
     active = a == null ? null : ActiveWorkout.fromJson(jsonDecode(a) as Map<String, dynamic>);
@@ -192,7 +203,7 @@ class AppState extends ChangeNotifier {
 
   /// Dernière charge utilisée sur un exercice (pour pré-remplir).
   double? lastKg(String exerciseId) {
-    for (final l in logs) {
+    for (final l in pastWork) {
       for (final e in l.entries) {
         if (e.exerciseId == exerciseId && e.bestKg > 0) return e.bestKg;
       }
@@ -203,7 +214,7 @@ class AppState extends ChangeNotifier {
   /// Ce que le coach propose pour cet exercice (d'après les séances enregistrées).
   CoachTip? coachFor(String exerciseId, {int? targetReps}) {
     final e = library.find(exerciseId);
-    return e == null ? null : Coach.suggest(logs, e, targetReps: targetReps);
+    return e == null ? null : Coach.suggest(pastWork, e, targetReps: targetReps);
   }
 
   List<SetEntry> _plannedSets(String exerciseId, int sets, int reps, {bool warmup = false}) {
@@ -330,7 +341,7 @@ class AppState extends ChangeNotifier {
     final e = active!.entries[entry];
     final s = e.sets[set];
     final rank = e.sets.take(set).where((x) => x.warmup == s.warmup).length;
-    for (final l in logs) {
+    for (final l in pastWork) {
       for (final past in l.entries) {
         if (past.exerciseId != e.exerciseId) continue;
         final same = past.sets.where((x) => x.done && x.warmup == s.warmup).toList();
@@ -576,7 +587,7 @@ class AppState extends ChangeNotifier {
   /// Meilleure charge par séance, de la plus ancienne à la plus récente.
   List<({DateTime date, double kg})> history(String exerciseId) {
     final out = <({DateTime date, double kg})>[];
-    for (final l in logs.reversed) {
+    for (final l in pastWork.reversed) {
       for (final e in l.entries) {
         if (e.exerciseId == exerciseId && e.bestKg > 0) out.add((date: l.start, kg: e.bestKg));
       }
@@ -629,7 +640,8 @@ class AppState extends ChangeNotifier {
     return out;
   }
 
-  /// Les exercices faits le plus souvent (au moins deux séances).
+  /// Les exercices faits le plus souvent (au moins deux séances), puis les
+  /// machines des charges de départ.
   List<String> frequentExercises({int limit = 6}) {
     final count = <String, int>{};
     for (final l in logs) {
@@ -639,7 +651,29 @@ class AppState extends ChangeNotifier {
     }
     final ids = count.entries.where((e) => e.value >= 2 && library.find(e.key) != null).toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    return [for (final e in ids.take(limit)) e.key];
+    final out = [for (final e in ids) e.key];
+    for (final l in baseline) {
+      for (final e in l.entries) {
+        if (!out.contains(e.exerciseId) && library.find(e.exerciseId) != null) out.add(e.exerciseId);
+      }
+    }
+    return out.take(limit).toList();
+  }
+
+  bool get hasStartingLoads => baseline.any((l) => l.id == StartingLoads.log().id);
+
+  /// Ajoute les machines et les charges de départ de Lisa (une seule fois).
+  Future<void> addStartingLoads() async {
+    if (hasStartingLoads) return;
+    for (final l in StartingLoads.all) {
+      if (library.find(l.id) == null) await library.save(l.toExercise());
+      final note = [l.equipment, ?l.note].join(' · ');
+      machineSettings[l.id] = machineSettings[l.id] ?? note;
+    }
+    baseline.add(StartingLoads.log());
+    await _prefs.setString(_kBaseline, jsonEncode(baseline.map((l) => l.toJson()).toList()));
+    await _prefs.setString(_kMachine, jsonEncode(machineSettings));
+    notifyListeners();
   }
 
   /// Nombre de séances où cet exercice a été fait.

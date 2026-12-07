@@ -179,7 +179,9 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
     // Sans recherche ni filtre : les exercices récents et les plus faits en haut.
     final quick = _query.trim().isEmpty && _filter == null;
     final recent = quick ? s.recentExercises() : const <String>[];
-    final frequent = quick ? s.frequentExercises().where((id) => !recent.contains(id)).toList() : const <String>[];
+    final frequent = quick
+        ? s.frequentExercises(limit: 16).where((id) => !recent.contains(id)).toList()
+        : const <String>[];
     final rows = <Object>[
       ...header,
       if (recent.isNotEmpty) ...['Récemment faits', for (final id in recent) lib.get(id)],
